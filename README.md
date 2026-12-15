@@ -1,6 +1,6 @@
 # CobbleTunes — Music Framework 🎵🎮
 
-![Version](https://img.shields.io/badge/version-1.2-blue)
+![Version](https://img.shields.io/badge/version-1.3-blue)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-62B47A?logo=minecraft&logoColor=white)
 ![Fabric](https://img.shields.io/badge/Fabric-Loader%200.17.2%2B-DBB69B?logo=minecraft&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Fabric%20Language%20Kotlin-7F52FF?logo=kotlin&logoColor=white)
@@ -22,9 +22,9 @@
 
 The mod ships the routing and playback system only. It does **not** include, download, or generate Pokémon OST files. Music is supplied by a normal Minecraft resource pack under `assets/cobbletunes/sounds/`.
 
-The current source defines **441 sound events** across battle, Victory, Battle Tower, Game Corner, evolution, ambience, menu, and effects. The complete list is in [`SOUND_MANIFEST.md`](./SOUND_MANIFEST.md).
+The current source defines **480 sound events** across battle, Victory, Battle Tower, Game Corner, evolution, ambience, menu, and effects. The complete list is in [`SOUND_MANIFEST.md`](./SOUND_MANIFEST.md).
 
-This source targets **Cobblemon 1.8.4 on Minecraft 1.21.1**. The official 1.8.4 hotfix notes do not announce changes to the battle, Alpha, evolution, or worldgen APIs used by CobbleTunes. Existing gameplay and audio logic remain unchanged pending local compilation and runtime verification. Cobblemon 1.8 Alpha Pokémon are detected from their synchronized `isAlpha` metadata and use a boss-like regional weighted soundtrack route. The complete Cobblemon 1.8 worldgen structure registry remains mapped: 32 registered Habitat Structure IDs, 29 ruin IDs, three Shipwreck Coves, and three fishing boats. These routes reuse existing CobbleTunes structure pools, except the six Gimmighoul towers which retain their dedicated spooky pool.
+This source targets **Cobblemon 1.8.4 on Minecraft 1.21.1**. The official 1.8.4 hotfix notes do not announce changes to the battle, Alpha, evolution, or worldgen APIs used by CobbleTunes. Version 1.3 adds independent music volume controls, RCT-specific playback control, new optional music tracks and landmark markers. Full compilation and runtime verification are still required. Cobblemon 1.8 Alpha Pokémon are detected from their synchronized `isAlpha` metadata and use a boss-like regional weighted soundtrack route. The complete Cobblemon 1.8 worldgen structure registry remains mapped: 32 registered Habitat Structure IDs, 29 ruin IDs, three Shipwreck Coves, and three fishing boats. These routes reuse existing CobbleTunes structure pools, except the six Gimmighoul towers which retain their dedicated spooky pool.
 
 ### What it does
 
@@ -282,7 +282,7 @@ battle_tower_high
 battle_tower_final
 ```
 
-Floor trigger IDs such as `cobbletunes:battle_tower_floor_1` through `cobbletunes:battle_tower_floor_10` resolve as **1–3 low, 4–6 mid, 7–9 high, and 10 final**. Battle Tower floor markers use the same **12-block default radius** as every other manual CobbleTunes zone. Markers are still checked nearest-first, so overlapping floor zones resolve to the closest eligible marker. Use `cobbletunes_range:<blocks>` only when you intentionally want to override the standard radius for a specific custom setup.
+Floor trigger IDs such as `cobbletunes:battle_tower_floor_1` through `cobbletunes:battle_tower_floor_10` resolve as **1–3 low, 4–6 mid, 7–9 high, and 10 final**. Battle Tower floor markers use the same **12-block default radius** as every other manual CobbleTunes zone. Overlapping floor zones resolve to the highest-priority eligible marker, then the closest marker when priorities are equal. Box zones are useful for stacked floors. Use `cobbletunes_range:<blocks>` only when you intentionally want to override the standard radius for a specific custom setup.
 
 Battle Tower floor zones control **world ambience only**. They no longer force trainer battles to use the Galar Battle Tower battle theme. Generic `f*_trainer*` RCT floor trainers use ordinary roster-majority regional trainer routing, while the ten exact named `pokemon_trainer_*` encounters use their lore-specific weighted pools.
 
@@ -299,11 +299,11 @@ Entering the zone starts a shuffled Game Corner playlist. The first track is ran
 
 The pool has 15 expected files under `assets/cobbletunes/sounds/gamecorner/`, grouped across FRLG, Emerald, HGSS, and Platinum. The resource pack audio is still supplied separately; the source only registers the events and routing. See [`SOUND_MANIFEST.md`](./SOUND_MANIFEST.md) for the exact filenames and source-theme suggestions.
 
-Manual server zones use invisible vanilla marker entities with a default 12-block radius. An optional `cobbletunes_range:<blocks>` tag can override that radius per marker from 1–32 blocks; invalid or missing values fall back to 12. For example, `/summon minecraft:marker 300 64 300 {Tags:["cobbletunes_zone:cobbletunes:game_corner","cobbletunes_range:12"]}` creates a Game Corner anchor. The nearest marker whose own radius actually reaches the player wins when zones overlap. Multiple markers resolving to the same zone ID do not restart or reshuffle the current zone music. The old `cobbletunes:music_trigger` custom block was removed so a server-side CobbleTunes install stays optional for clients; worlds that used that old block should convert those anchors to markers before updating. See [`SOUND_MANIFEST.md`](./SOUND_MANIFEST.md) for the full marker setup examples.
+Manual server zones use invisible vanilla marker entities with a default 12-block radius. An optional `cobbletunes_range:<blocks>` tag can override that radius per marker from 1–32 blocks; invalid or missing values fall back to 12. For example, `/summon minecraft:marker 300 64 300 {Tags:["cobbletunes_zone:cobbletunes:game_corner","cobbletunes_range:12"]}` creates a Game Corner anchor. When zones overlap, the highest-priority eligible marker wins, then the nearest marker at equal priority. Box zones use `cobbletunes_box:minX,minY,minZ,maxX,maxY,maxZ` (inclusive integer block offsets -64..64 from the anchor block); `cobbletunes_priority:<integer>` accepts -1000..1000 and defaults to 0. A valid box takes precedence over the radius; invalid boxes disable the marker. See the Sound Manifest for examples, rotation and loaded-chunk constraints. Multiple markers resolving to the same zone ID do not restart or reshuffle the current zone music. The old `cobbletunes:music_trigger` custom block was removed so a server-side CobbleTunes install stays optional for clients; worlds that used that old block should convert those anchors to markers before updating. See [`SOUND_MANIFEST.md`](./SOUND_MANIFEST.md) for the full marker setup examples.
 
 ### Ambience and structures
 
-Regional biome ambience is currently defined for Kanto, Johto, Hoenn, Sinnoh, and Unova. Tracks are mapped to vanilla and Terralith biome groups such as plains, forests, caves, oceans, mountains, snow, deserts, and volcanic areas. **Oh The Biomes We’ve Gone** has optional client-side biome ID aliases to existing music groups, covering all 55 overworld biomes in its 1.21.1 registry without new audio files.
+Regional biome ambience is currently defined for Kanto, Johto, Hoenn, Sinnoh, Unova, Hisui, Alola, and Galar. Tracks are mapped to vanilla and Terralith biome groups such as plains, forests, caves, oceans, mountains, snow, deserts, and volcanic areas. **Oh The Biomes We’ve Gone** has optional client-side biome ID aliases to existing music groups, covering all 55 overworld biomes in its 1.21.1 registry without new audio files.
 
 Biome tracks use memory, rotation budgets, silence ranges, and transition debounce. Crossing a tiny biome does not immediately force a new track if the biome changes again during the debounce window. When a resolved biome is left, its current track is remembered for a random **3–6 minutes**. Returning before that timer expires keeps the remembered track, unless the player has already committed transitions through **3 other biomes**. Once either limit is reached, the biome picks a fresh track and avoids the previous one whenever that pool has another valid option.
 
@@ -355,6 +355,11 @@ CobbleTunes creates its JSON files inside `config/cobbletunes/`. Mod Menu is opt
 | `replaceBattleMusic` | `true` |
 | `enableEvolutionMusic` | `true` |
 | `musicVolume` | `1.0` |
+| `ambienceVolume` | `1.0` |
+| `battleVolume` | `1.0` |
+| `rctBattleVolume` | `1.0` |
+| `pvpBattleVolume` | `1.0` |
+| `replaceRctTrainerMusic` | `true` |
 | `crossfadeSeconds` | `2.5` |
 | `shuffleAmbienceTracks` | `true` |
 | `worldJoinSilenceSeconds` | `10` |
@@ -396,7 +401,7 @@ CobbleTunes is **All Rights Reserved (ARR)**. The original, unmodified mod may b
 
 O mod contém apenas a lógica de roteamento e reprodução. Ele **não** inclui, baixa ou gera arquivos de OST de Pokémon. As músicas são fornecidas por um resource pack normal dentro de `assets/cobbletunes/sounds/`.
 
-O código atual define **441 eventos de som** entre batalhas, vitória, Battle Tower, Game Corner, evolução, ambientação, menu e efeitos. A lista completa está em [`SOUND_MANIFEST.md`](./SOUND_MANIFEST.md).
+O código atual define **480 eventos de som** entre batalhas, vitória, Battle Tower, Game Corner, evolução, ambientação, menu e efeitos. A lista completa está em [`SOUND_MANIFEST.md`](./SOUND_MANIFEST.md).
 
 Este código tem como alvo **Cobblemon 1.8.4 no Minecraft 1.21.1**. As notas oficiais da atualização corretiva 1.8.4 não anunciam mudanças nas APIs de batalha, Alpha, evolução ou estruturas utilizadas pelo CobbleTunes. A lógica existente de jogo e áudio foi preservada, aguardando compilação e testes em jogo. Pokémon Alpha do Cobblemon 1.8 são detectados pelos metadados sincronizados `isAlpha` e usam uma rota regional ponderada semelhante à de Boss. O registro worldgen do Cobblemon 1.8 continua completamente mapeado: 32 IDs registrados de estruturas Habitat, 29 IDs de ruínas, três Shipwreck Coves e três barcos de pesca. Essas rotas reutilizam pools de estrutura já existentes, exceto pelas seis torres de Gimmighoul que mantêm seu pool sombrio dedicado.
 
@@ -656,7 +661,7 @@ battle_tower_high
 battle_tower_final
 ```
 
-IDs de trigger como `cobbletunes:battle_tower_floor_1` até `cobbletunes:battle_tower_floor_10` são convertidos em **1–3 low, 4–6 mid, 7–9 high e 10 final**. Os markers dos andares da Battle Tower usam o mesmo **raio padrão de 12 blocos** de todas as outras zonas manuais do CobbleTunes. Os markers continuam sendo avaliados do mais próximo para o mais distante, então zonas sobrepostas resolvem para o marker elegível mais próximo. Use `cobbletunes_range:<blocos>` apenas quando quiser substituir intencionalmente o raio padrão em uma configuração específica.
+IDs de trigger como `cobbletunes:battle_tower_floor_1` até `cobbletunes:battle_tower_floor_10` são convertidos em **1–3 low, 4–6 mid, 7–9 high e 10 final**. Os markers dos andares da Battle Tower usam o mesmo **raio padrão de 12 blocos** de todas as outras zonas manuais do CobbleTunes. Zonas sobrepostas escolhem o marker elegível de maior prioridade e, em caso de empate, o mais próximo. Caixas são úteis para separar andares. Use `cobbletunes_range:<blocos>` apenas quando quiser substituir intencionalmente o raio padrão em uma configuração específica.
 
 As zonas de andar da Battle Tower controlam **somente a ambientação do mundo**. Elas não forçam mais batalhas de treinador para o tema da Battle Tower de Galar. Treinadores genéricos `f*_trainer*` usam a rota regional comum por maioria do time, enquanto os dez encontros exatos `pokemon_trainer_*` usam seus pools especiais baseados no lore.
 
@@ -673,11 +678,11 @@ Ao entrar na zona o mod inicia uma playlist embaralhada do Game Corner. A primei
 
 O pool possui 15 arquivos esperados dentro de `assets/cobbletunes/sounds/gamecorner/`, divididos entre FRLG, Emerald, HGSS e Platinum. O áudio continua sendo fornecido separadamente pelo resource pack. Veja [`SOUND_MANIFEST.md`](./SOUND_MANIFEST.md) para os nomes exatos e as sugestões de temas de origem.
 
-As zonas manuais do servidor usam entidades vanilla `minecraft:marker` invisíveis com raio padrão de 12 blocos. Uma tag opcional `cobbletunes_range:<blocos>` pode substituir esse raio individualmente entre 1–32 blocos; valores ausentes ou inválidos voltam para 12. Por exemplo, `/summon minecraft:marker 300 64 300 {Tags:["cobbletunes_zone:cobbletunes:game_corner","cobbletunes_range:12"]}` cria uma âncora de Game Corner. Quando zonas se sobrepõem, vence o marker mais próximo cujo próprio raio realmente alcança o jogador. Vários markers que resolvem para a mesma zona não reiniciam nem reembaralham a música atual. O antigo bloco customizado `cobbletunes:music_trigger` foi removido para que a instalação do CobbleTunes no servidor continue opcional para os clientes; mundos que usavam esse bloco devem converter as âncoras para markers antes de atualizar. Veja [`SOUND_MANIFEST.md`](./SOUND_MANIFEST.md) para os exemplos completos.
+As zonas manuais do servidor usam entidades vanilla `minecraft:marker` invisíveis com raio padrão de 12 blocos. Uma tag opcional `cobbletunes_range:<blocos>` pode substituir esse raio individualmente entre 1–32 blocos; valores ausentes ou inválidos voltam para 12. Por exemplo, `/summon minecraft:marker 300 64 300 {Tags:["cobbletunes_zone:cobbletunes:game_corner","cobbletunes_range:12"]}` cria uma âncora de Game Corner. Quando zonas se sobrepõem, vence o marker elegível de maior prioridade e, em caso de empate, o mais próximo. Use `cobbletunes_box:minX,minY,minZ,maxX,maxY,maxZ` para caixas (offsets inteiros inclusivos de -64 a 64 em relação ao bloco do marker) e `cobbletunes_priority:<inteiro>` para prioridades de -1000 a 1000 (padrão 0). A caixa válida substitui o raio; caixas inválidas desativam o marker. Consulte o manifesto para exemplos, rotação e limites de chunks carregados. Vários markers que resolvem para a mesma zona não reiniciam nem reembaralham a música atual. O antigo bloco customizado `cobbletunes:music_trigger` foi removido para que a instalação do CobbleTunes no servidor continue opcional para os clientes; mundos que usavam esse bloco devem converter as âncoras para markers antes de atualizar. Veja [`SOUND_MANIFEST.md`](./SOUND_MANIFEST.md) para os exemplos completos.
 
 ### Ambientação e estruturas
 
-A ambientação regional por bioma está definida para Kanto, Johto, Hoenn, Sinnoh e Unova. As faixas são agrupadas entre biomas vanilla e Terralith como planícies, florestas, cavernas, oceanos, montanhas, neve, desertos e regiões vulcânicas. **Oh The Biomes We’ve Gone** possui aliases opcionais de IDs de biomas para os grupos musicais existentes, cobrindo os 55 biomas do Overworld registrados na versão 1.21.1, sem novos arquivos de áudio.
+A ambientação regional por bioma está definida para Kanto, Johto, Hoenn, Sinnoh, Unova, Hisui, Alola e Galar. As faixas são agrupadas entre biomas vanilla e Terralith como planícies, florestas, cavernas, oceanos, montanhas, neve, desertos e regiões vulcânicas. **Oh The Biomes We’ve Gone** possui aliases opcionais de IDs de biomas para os grupos musicais existentes, cobrindo os 55 biomas do Overworld registrados na versão 1.21.1, sem novos arquivos de áudio.
 
 As músicas de bioma usam memória, orçamento de rotação, intervalos de silêncio e debounce. Cruzar um bioma muito pequeno não força imediatamente uma nova música caso o bioma mude novamente durante a janela de debounce. Ao sair de um bioma resolvido, a música atual fica memorizada por **3–6 minutos** aleatórios. Voltar antes desse prazo mantém a música lembrada, a menos que o jogador já tenha confirmado transições por **3 outros biomas**. Quando qualquer um dos limites é atingido, o bioma escolhe uma nova música e evita repetir a anterior sempre que houver outra opção válida no pool.
 
@@ -729,6 +734,11 @@ O CobbleTunes cria seus JSONs dentro de `config/cobbletunes/`. O Mod Menu é opc
 | `replaceBattleMusic` | `true` |
 | `enableEvolutionMusic` | `true` |
 | `musicVolume` | `1.0` |
+| `ambienceVolume` | `1.0` |
+| `battleVolume` | `1.0` |
+| `rctBattleVolume` | `1.0` |
+| `pvpBattleVolume` | `1.0` |
+| `replaceRctTrainerMusic` | `true` |
 | `crossfadeSeconds` | `2.5` |
 | `shuffleAmbienceTracks` | `true` |
 | `worldJoinSilenceSeconds` | `10` |
@@ -759,3 +769,41 @@ Definir `musicVolume` do CobbleTunes ou o controle **Música** do Minecraft em `
 ### Licença
 
 O CobbleTunes é distribuído como **All Rights Reserved (ARR)**. O mod original e não modificado pode ser usado em servidores públicos ou privados e redistribuído como parte de modpacks públicos ou privados sem necessidade de pedir permissão. Reuploads ou mirrors avulsos não são permitidos. Copiar ou reutilizar o código-fonte/assets do projeto, ou distribuir publicamente builds modificadas, forks, trabalhos derivados ou binários alterados, exige permissão prévia. Consulte [`LICENSE`](./LICENSE) para os termos completos.
+
+## CobbleTunes 1.3 — music mixer and expanded soundtrack
+
+The new Mixer tab keeps the original `musicVolume` as a master control (0–200%) and adds independent 0–100% multipliers for world ambience, all battle music, RCT battles and actual PvP battles. Menu and spatial evolution music continue using the master volume. Battle-related Victory/capture cues and low-HP alerts follow the battle mixer. RCT and PvP are determined by opponent type, not the chosen theme (Boss, Alpha and raid encounters remain standard battle music). Set `ambienceVolume` to `0` to mute exploration and zones without muting battles. Set `battleVolume` to `0` to mute all CobbleTunes battle audio, or set the RCT/PvP multipliers independently. `replaceRctTrainerMusic=false` leaves RCT battle and Victory music to other mods, while CobbleTunes still holds exploration music until the battle ends. On servers using the bridge, recognized RCT trainers are explicitly identified by the existing route string. Client-only identification requires a visible RCT trainer matching the NPC actor UUID. Unidentified NPCs keep standard trainer routing. These settings control CobbleTunes audio, not another mod's soundtrack.
+
+All 22 requested Legends: Arceus exploration themes plus the four distinct X/Y, Sun/Moon and Sword/Shield tracks have been registered. New audio is optional: missing new files are excluded from random pools so older packs still work. See `NEW_TRACKS.csv` and `SOUND_MANIFEST.md` for exact paths. No music files are distributed in the source.
+
+New manual markers include `cobbletunes:hall_of_fame`, `cobbletunes:pokemon_league`, `cobbletunes:wall_of_champions`, and `cobbletunes:arena`, with regional variants (`_kanto`, `_johto`, `_hoenn`, `_sinnoh`, `_unova`). Hall of Fame markers use exclusive room/epilogue and registration music, with regional `_room` markers for Kanto, Hoenn and Sinnoh and `_registration` markers for all five regions. League markers use separate approach themes. Wall of Champions markers only reuse existing village music; no new audio is required. Arena markers reuse existing Battle Tower music where possible; `arena_alola`, `arena_lobby` and `arena_final` remain supported. Actual battles still take priority. See the Sound Manifest for the exact marker list and migration from the earlier 1.3 preview.
+
+### CobbleTunes 1.3 — mixer e novas músicas
+
+A aba Mixer mantém o volume geral e adiciona controles independentes de ambientação, batalhas, RCT e PvP. `replaceRctTrainerMusic=false` desativa as músicas próprias do CobbleTunes em batalhas RCT reconhecidas, mantendo a ambientação suspensa até o fim da batalha. A identificação no modo apenas cliente depende do NPC visível correspondente ao UUID do ator. As novas faixas são opcionais e o manifesto contém todos os caminhos e zonas. Não há arquivos de áudio incluídos no código.
+
+Zonas Hall da Fama usam temas exclusivos de registro e epílogo; zonas Pokémon League usam temas de aproximação. Wall of Champions reutiliza apenas músicas de vilas já existentes, sem novos arquivos. Consulte o manifesto para os nomes dos arquivos e markers.
+
+### CobbleTunes 1.3 — rectangular music zones
+
+Manual markers support box boundaries and priorities in addition to legacy 1–32 block spheres. Use the same ID for connected boxes to maintain playback continuity. Automatic Cobbleverse battle-league routes still use their original regional gym themes; no markers are injected into structures. Cosmetic public galleries have distinct `cobbletunes:hall_of_fame_public` and `cobbletunes:hall_of_fame_public_<region>` IDs which reuse the existing Pokémon League approach tracks. The zone cache resends a nonempty zone after reconnect, respawn or dimension changes, and clears on server stop. Battle and Victory still take precedence. See the Sound Manifest for examples and constraints. No new audio or packet formats are required.
+
+### CobbleTunes 1.3 — zonas retangulares
+
+Markers manuais aceitam caixas e prioridades sem remover o suporte a raios antigos. Use o mesmo ID em caixas conectadas para manter a música. As ligas de batalha automáticas do Cobbleverse continuam usando os temas de ginásio originais, sem inserir markers nas estruturas. As galerias decorativas têm IDs separados `cobbletunes:hall_of_fame_public` e `cobbletunes:hall_of_fame_public_<region>`, que reutilizam as faixas de aproximação da Liga. O cache de zonas é sincronizado novamente após reconexão, respawn ou mudança de dimensão. Batalha e vitória mantêm prioridade. Consulte o manifesto para exemplos e limites. Nenhuma faixa ou formato de pacote novo é necessário.
+
+### CobbleTunes 1.3 — random music per zone visit
+
+The generic markers `cobbletunes:hall_of_fame_public`, `cobbletunes:wall_of_champions` and `cobbletunes:arena` follow the same location-based pattern as Poké Centers and Poké Marts: pick a random track on entry and loop it for the visit.
+
+| Generic marker | Five-track pool |
+| --- | --- |
+| `cobbletunes:hall_of_fame_public` | The Final Road (FRLG), The Pokémon League (HGSS), Ever Grande City (RSE), Pokémon League (Day) (DPPt), The Pokémon League (BW/B2W2) |
+| `cobbletunes:wall_of_champions` | Pallet Town, Cherrygrove City, Littleroot Town, Twinleaf Town, Nuvema Town |
+| `cobbletunes:arena` | FRLG Trainer Tower, HGSS Battle Hall, Emerald Battle Arena, Platinum Battle Hall, B2W2 PWT Arena |
+
+Connected markers with the same zone ID share the current selection. Track completion does not shuffle the pool; battles, Victory and volume muting do not reroll it. After battle or Victory, the selected track starts again rather than seeking to its previous playback position. Leaving the effective zone and re-entering picks a different available track if at least two are available. This includes moving into a higher-priority zone with a different ID and then returning. Selections and last-track history are local to each client session/world; reconnect, respawn or dimension changes start a new visit. The existing crossfade and server detection interval still apply. Regional markers remain fixed, the Casino retains its shuffled playlist, and the automatic Cobbleverse League routes remain unchanged. The five public-gallery tracks are optional; missing new files are excluded, and an empty pool falls back to biome ambience. All other audio assets are reused; the total remains 480 sound events. The per-player registration ceremony API is deferred.
+
+### CobbleTunes 1.3 — música aleatória por visita à zona
+
+Os markers genéricos `cobbletunes:hall_of_fame_public`, `cobbletunes:wall_of_champions` e `cobbletunes:arena` selecionam uma faixa aleatória ao entrar e repetem a mesma faixa durante a visita. Cada pool tem cinco temas: aproximação da Liga Pokémon (Kanto, Johto, Hoenn, Sinnoh e Unova), vilas (Pallet, Cherrygrove, Littleroot, Twinleaf e Nuvema) e arenas (Trainer Tower FRLG, Battle Hall HGSS, Battle Arena Emerald, Battle Hall Platinum e PWT Arena B2W2), respectivamente. Markers conectados com o mesmo ID mantêm a seleção; batalhas, vitórias e volume silenciado não sorteiam outra faixa. Ao sair da zona efetiva e voltar, a faixa anterior é evitada se houver pelo menos duas disponíveis. A seleção é individual por cliente e reinicia em reconexões, respawns e mudanças de dimensão. Os markers regionais continuam fixos, o Casino mantém a playlist aleatória e as ligas automáticas do Cobbleverse continuam inalteradas. Nenhum arquivo novo é necessário: 480 eventos de som. A API de cerimônia individual continua adiada.

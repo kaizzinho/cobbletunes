@@ -3989,5 +3989,356 @@
         "attenuation_distance": 32
       }
     ]
+  },
+  "ambience.hisui.obsidian_fieldlands_1_1": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/obsidian_fieldlands_1_1",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.obsidian_fieldlands_1_2": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/obsidian_fieldlands_1_2",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.obsidian_fieldlands_2_1": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/obsidian_fieldlands_2_1",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.obsidian_fieldlands_2_2": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/obsidian_fieldlands_2_2",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.crimson_mirelands_1_1": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/crimson_mirelands_1_1",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.crimson_mirelands_1_2": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/crimson_mirelands_1_2",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.crimson_mirelands_2_1": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/crimson_mirelands_2_1",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.crimson_mirelands_2_2": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/crimson_mirelands_2_2",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.cobalt_coastlands_1_1": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/cobalt_coastlands_1_1",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.cobalt_coastlands_1_2": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/cobalt_coastlands_1_2",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.cobalt_coastlands_2_1": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/cobalt_coastlands_2_1",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.cobalt_coastlands_2_2": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/cobalt_coastlands_2_2",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.alabaster_icelands_1_1": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/alabaster_icelands_1_1",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.alabaster_icelands_1_2": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/alabaster_icelands_1_2",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.alabaster_icelands_2_1": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/alabaster_icelands_2_1",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.alabaster_icelands_2_2": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/alabaster_icelands_2_2",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.heartwood": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/heartwood",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.seat_of_a_noble": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/seat_of_a_noble",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.firespit_island": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/firespit_island",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.coronet_highlands": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/coronet_highlands",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.wayward_cave": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/wayward_cave",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.hisui.snowpoint_temple": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/hisui/snowpoint_temple",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.kalos.lumiose_city": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/kalos/lumiose_city",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.alola.vast_poni_canyon": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/alola/vast_poni_canyon",
+        "stream": true
+      }
+    ]
+  },
+  "battle.alola.battle_tree_boss": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:battle/alola/battle_tree_boss",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.galar.route_6": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/galar/route_6",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.landmark.hall_of_fame_kanto": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/landmark/hall_of_fame_kanto",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.landmark.epilogue_kanto": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/landmark/epilogue_kanto",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.landmark.hall_of_fame_johto": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/landmark/hall_of_fame_johto",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.landmark.hall_of_fame_hoenn": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/landmark/hall_of_fame_hoenn",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.landmark.room_of_glory_hoenn": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/landmark/room_of_glory_hoenn",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.landmark.hall_of_fame_sinnoh": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/landmark/hall_of_fame_sinnoh",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.landmark.entering_hall_of_fame_sinnoh": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/landmark/entering_hall_of_fame_sinnoh",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.landmark.hall_of_fame_unova": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/landmark/hall_of_fame_unova",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.landmark.pokemon_league_kanto": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/landmark/pokemon_league_kanto",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.landmark.pokemon_league_johto": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/landmark/pokemon_league_johto",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.landmark.pokemon_league_hoenn": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/landmark/pokemon_league_hoenn",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.landmark.pokemon_league_sinnoh": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/landmark/pokemon_league_sinnoh",
+        "stream": true
+      }
+    ]
+  },
+  "ambience.landmark.pokemon_league_unova": {
+    "category": "music",
+    "sounds": [
+      {
+        "name": "cobbletunes:ambience/landmark/pokemon_league_unova",
+        "stream": true
+      }
+    ]
   }
 }

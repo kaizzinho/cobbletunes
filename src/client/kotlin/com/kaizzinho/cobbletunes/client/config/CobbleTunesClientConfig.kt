@@ -13,6 +13,11 @@ data class CobbleTunesClientConfig(
     var replaceBattleMusic: Boolean = true,
     var enableEvolutionMusic: Boolean = true,
     var musicVolume: Float = 1.0f,
+    var replaceRctTrainerMusic: Boolean = true,
+    var ambienceVolume: Float = 1.0f,
+    var battleVolume: Float = 1.0f,
+    var rctBattleVolume: Float = 1.0f,
+    var pvpBattleVolume: Float = 1.0f,
     var crossfadeSeconds: Float = 2.5f,
     var shuffleAmbienceTracks: Boolean = true,
     var worldJoinSilenceSeconds: Float = 10f,
@@ -48,6 +53,11 @@ data class CobbleTunesClientConfig(
                 if (!json.asJsonObject.has("enableEvolutionMusic")) {
                     loaded.enableEvolutionMusic = true
                 }
+                if (!json.asJsonObject.has("replaceRctTrainerMusic")) loaded.replaceRctTrainerMusic = true
+                if (!json.asJsonObject.has("ambienceVolume")) loaded.ambienceVolume = 1.0f
+                if (!json.asJsonObject.has("battleVolume")) loaded.battleVolume = 1.0f
+                if (!json.asJsonObject.has("rctBattleVolume")) loaded.rctBattleVolume = 1.0f
+                if (!json.asJsonObject.has("pvpBattleVolume")) loaded.pvpBattleVolume = 1.0f
                 loaded
             } catch (e: Exception) {
                 LOGGER.warn("[$MOD_ID] Failed to read client config, falling back to defaults", e)
@@ -77,6 +87,11 @@ data class CobbleTunesClientConfig(
         replaceBattleMusic = other.replaceBattleMusic
         enableEvolutionMusic = other.enableEvolutionMusic
         musicVolume = other.musicVolume
+        replaceRctTrainerMusic = other.replaceRctTrainerMusic
+        ambienceVolume = other.ambienceVolume
+        battleVolume = other.battleVolume
+        rctBattleVolume = other.rctBattleVolume
+        pvpBattleVolume = other.pvpBattleVolume
         crossfadeSeconds = other.crossfadeSeconds
         shuffleAmbienceTracks = other.shuffleAmbienceTracks
         worldJoinSilenceSeconds = other.worldJoinSilenceSeconds

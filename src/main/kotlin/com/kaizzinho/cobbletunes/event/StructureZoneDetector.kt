@@ -4,6 +4,7 @@ import com.kaizzinho.cobbletunes.LOGGER
 import com.kaizzinho.cobbletunes.MOD_ID
 import com.kaizzinho.cobbletunes.config.CobbleTunesServerConfig
 import com.kaizzinho.cobbletunes.network.StructureZonePayload
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
 import net.minecraft.registry.RegistryKeys
 import net.minecraft.server.network.ServerPlayerEntity
@@ -21,11 +22,6 @@ object StructureZoneDetector {
     private const val SMALL_STRUCTURE_VERTICAL_PADDING = 4
     private const val STRUCTURE_PADDING = 1
     private const val STRUCTURE_VERTICAL_PADDING = 2
-    private const val DEFAULT_MANUAL_ZONE_RADIUS = 12
-    private const val MIN_MANUAL_ZONE_RADIUS = 1
-    private const val MAX_MANUAL_ZONE_RADIUS = 32
-    private const val MANUAL_ZONE_TAG_PREFIX = "cobbletunes_zone:"
-    private const val MANUAL_ZONE_RANGE_TAG_PREFIX = "cobbletunes_range:"
     private const val PRIORITY_VILLAGE = 100
     private const val PRIORITY_GENERIC_STRUCTURE = 200
     private const val PRIORITY_SPECIAL_STRUCTURE = 300
@@ -361,18 +357,30 @@ object StructureZoneDetector {
         val volume: Long
     )
 
-    // only send real zone changes
-    private val playerZoneCache: MutableMap<java.util.UUID, String> = mutableMapOf()
+    // keep zone identity across markers within a session
+    private data class PlayerZoneState(val player: ServerPlayerEntity, val world: ServerWorld, val zoneId: String)
+
+    private val playerZoneCache: MutableMap<java.util.UUID, PlayerZoneState> = mutableMapOf()
     private val playerDetectionDebugCache: MutableMap<java.util.UUID, String> = mutableMapOf()
     private var tickCounter = 0
 
     fun register() {
+        ServerLifecycleEvents.SERVER_STOPPED.register {
+            playerZoneCache.clear()
+            playerDetectionDebugCache.clear()
+            tickCounter = 0
+        }
         ServerTickEvents.END_SERVER_TICK.register { server ->
             tickCounter++
             if (tickCounter < ZONE_CHECK_INTERVAL_TICKS) return@register
             tickCounter = 0
 
-            for (player in server.playerManager.playerList) {
+            val players = server.playerManager.playerList
+            val online = players.mapTo(mutableSetOf()) { it.uuid }
+            playerZoneCache.keys.retainAll(online)
+            playerDetectionDebugCache.keys.retainAll(online)
+
+            for (player in players) {
                 if (!ServerPlayNetworking.canSend(player, StructureZonePayload.ID)) {
                     playerZoneCache.remove(player.uuid)
                     playerDetectionDebugCache.remove(player.uuid)
@@ -382,12 +390,14 @@ object StructureZoneDetector {
                 val world = player.serverWorld
                 val detection = detectZone(player, world)
                 val zone = detection.zoneId
-                val previous = playerZoneCache[player.uuid] ?: ""
-
-                if (zone != previous) {
-                    playerZoneCache[player.uuid] = zone
+                val previous = playerZoneCache[player.uuid]
+                // a new player or world needs its own zone state
+                val sameSession = previous != null && previous.player === player && previous.world === world
+                if (!sameSession) playerDetectionDebugCache.remove(player.uuid)
+                if (ManualZoneRules.shouldSendZone(previous?.zoneId, zone, sameSession)) {
                     ServerPlayNetworking.send(player, StructureZonePayload(zone))
                 }
+                playerZoneCache[player.uuid] = PlayerZoneState(player, world, zone)
 
                 if (CobbleTunesServerConfig.current.debugLogging) {
                     val signature = detection.debugSignature()
@@ -417,45 +427,23 @@ object StructureZoneDetector {
     }
 
     private fun scanForManualZone(player: ServerPlayerEntity, world: ServerWorld): String? {
-        // scan max range, then check each marker's own range
-        val box = player.boundingBox.expand(MAX_MANUAL_ZONE_RADIUS.toDouble())
-
-        // same zone id won't restart across markers
-        return world.getOtherEntities(null, box) { entity ->
-            entity.commandTags.any { it.startsWith(MANUAL_ZONE_TAG_PREFIX) }
+        // one extra block covers fractional positions at box edges
+        val searchBox = player.boundingBox.expand(ManualZoneRules.MAX_BOX_OFFSET + 1.0)
+        val playerPos = player.blockPos
+        val candidates = world.getOtherEntities(null, searchBox) { entity ->
+            entity.commandTags.any { it.startsWith(ManualZoneRules.ZONE_PREFIX) }
+        }.mapNotNull { entity ->
+            val zone = ManualZoneRules.parse(entity.commandTags) ?: return@mapNotNull null
+            val pos = entity.blockPos
+            val offset = ManualZoneRules.BlockOffset(
+                playerPos.x - pos.x, playerPos.y - pos.y, playerPos.z - pos.z
+            )
+            val distanceSquared = entity.squaredDistanceTo(player)
+            if (zone.contains(offset, distanceSquared)) {
+                ManualZoneRules.Candidate(zone, distanceSquared)
+            } else null
         }
-            .mapNotNull { entity ->
-                val zoneId = entity.commandTags
-                    .firstOrNull { it.startsWith(MANUAL_ZONE_TAG_PREFIX) }
-                    ?.removePrefix(MANUAL_ZONE_TAG_PREFIX)
-                    ?.takeIf { it.isNotBlank() }
-                    ?: return@mapNotNull null
-
-                val radius = resolveManualZoneRadius(entity.commandTags)
-                val distanceSquared = entity.squaredDistanceTo(player)
-                if (distanceSquared > radius.toDouble() * radius.toDouble()) {
-                    return@mapNotNull null
-                }
-
-                distanceSquared to zoneId
-            }
-            .minByOrNull { it.first }
-            ?.second
-    }
-
-    private fun resolveManualZoneRadius(commandTags: Set<String>): Int {
-        val explicitRadius = commandTags
-            .asSequence()
-            .filter { it.startsWith(MANUAL_ZONE_RANGE_TAG_PREFIX) }
-            .mapNotNull { tag ->
-                tag.removePrefix(MANUAL_ZONE_RANGE_TAG_PREFIX)
-                    .toIntOrNull()
-                    ?.takeIf { it in MIN_MANUAL_ZONE_RADIUS..MAX_MANUAL_ZONE_RADIUS }
-            }
-            // duplicate ranges use the smaller one
-            .minOrNull()
-
-        return explicitRadius ?: DEFAULT_MANUAL_ZONE_RADIUS
+        return ManualZoneRules.select(candidates)?.id
     }
 
     private fun locateNearbyStructure(

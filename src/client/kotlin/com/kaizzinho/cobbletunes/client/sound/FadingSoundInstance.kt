@@ -10,7 +10,7 @@ import kotlin.math.min
 
 class FadingSoundInstance(
     soundEvent: SoundEvent,
-    private val targetVolume: Float,
+    private var targetVolume: Float,
     private val fadeInSeconds: Float,
     looping: Boolean
 ) : AbstractSoundInstance(soundEvent, SoundCategory.MUSIC, net.minecraft.util.math.random.Random.create()),
@@ -37,9 +37,13 @@ class FadingSoundInstance(
         this.baseVolume = if (fadeInSeconds <= 0f) {
             targetVolume
         } else {
-            0.05f // small floor keeps quiet tracks alive
+            min(targetVolume, 0.05f) // avoid exceeding the requested volume
         }
         this.volume = baseVolume
+    }
+
+    fun setTargetVolume(value: Float) {
+        targetVolume = value
     }
 
     fun setExternalVolumeMultiplier(multiplier: Float, transitionSeconds: Float = 0.35f) {

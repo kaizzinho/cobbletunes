@@ -15,7 +15,7 @@
   "cobbletunes.config.evolution_music": "Música Espacial de Evolução",
   "cobbletunes.config.replace_ambience": "Substituir Música do Mundo",
   "cobbletunes.config.replace_menu": "Substituir Música do Menu",
-  "cobbletunes.config.music_volume": "Volume da Música",
+  "cobbletunes.config.music_volume": "Volume Geral da Música",
   "cobbletunes.config.shuffle_ambience": "Embaralhar Músicas Ambiente",
   "cobbletunes.config.world_join_silence": "Silêncio ao Entrar no Mundo",
   "cobbletunes.config.track_silence_min": "Silêncio Mínimo entre Faixas",
@@ -32,5 +32,12 @@
   "sound.cobbletunes.battle.wild_kanto": "Batalha Selvagem (Kanto)",
   "sound.cobbletunes.battle.trainer_kanto": "Batalha de Treinador (Kanto)",
   "sound.cobbletunes.battle.legendary_default": "Batalha Lendária",
-  "sound.cobbletunes.ambience.route_default": "Ambiente de Rota"
+  "sound.cobbletunes.ambience.route_default": "Ambiente de Rota",
+  "cobbletunes.config.tab.mixer": "Mixer",
+  "cobbletunes.config.page.mixer": "Controles independentes de volume",
+  "cobbletunes.config.replace_rct": "Substituir Música de Treinadores RCT",
+  "cobbletunes.config.ambience_volume": "Volume de Ambientação",
+  "cobbletunes.config.battle_volume": "Volume de Batalha",
+  "cobbletunes.config.rct_volume": "Volume de Batalha RCT",
+  "cobbletunes.config.pvp_volume": "Volume de Batalha PvP"
 }

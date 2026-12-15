@@ -1,6 +1,7 @@
 package com.kaizzinho.cobbletunes.client.sound
 
 import com.kaizzinho.cobbletunes.MOD_ID
+import net.minecraft.client.MinecraftClient
 import net.minecraft.sound.SoundEvent
 import net.minecraft.util.Identifier
 
@@ -12,7 +13,8 @@ data class MusicTrack(
     val legendaryDexOverrides: Set<Int> = emptySet(),
     val regions: Set<RegionOfOrigin> = emptySet(),
     val durationSeconds: Int? = null,
-    val factionThemes: Set<String> = emptySet()
+    val factionThemes: Set<String> = emptySet(),
+    val optionalAssetPath: String? = null
 )
 
 data class EvolutionCue(
@@ -55,10 +57,15 @@ object TrackRegistry {
         tracks.getValue(context).add(track)
     }
 
-    fun tracksFor(context: MusicContext): List<MusicTrack> = tracks[context].orEmpty()
+    // older resource packs can keep using their existing pools
+    private fun isTrackAvailable(track: MusicTrack): Boolean = track.optionalAssetPath?.let { path ->
+        MinecraftClient.getInstance().resourceManager.getResource(Identifier.of(MOD_ID, "sounds/$path.ogg")).isPresent
+    } ?: true
+
+    fun tracksFor(context: MusicContext): List<MusicTrack> = tracks[context].orEmpty().filter(::isTrackAvailable)
 
     fun trackById(trackId: String): MusicTrack? =
-        tracks.values.asSequence().flatten().firstOrNull { it.id == trackId }
+        tracks.values.asSequence().flatten().firstOrNull { it.id == trackId && isTrackAvailable(it) }
 
     fun specialTrainerTrackFor(poolId: String): MusicTrack? {
         val weighted = specialTrainerPools[poolId]
@@ -134,7 +141,7 @@ object TrackRegistry {
         preferredRegion: RegionOfOrigin? = null,
         regionalVariants: List<String> = emptyList()
     ): MusicTrack? {
-        val pool = tracks[context].orEmpty()
+        val pool = tracksFor(context)
         if (pool.isEmpty()) return null
 
         // trainer metadata wins over roster votes
@@ -183,7 +190,7 @@ object TrackRegistry {
         val region = resolveRosterRegion(dexNumbers, regionalVariants)
         val weights = bossWeights(tierName)
 
-        val regionalPvp = tracks[MusicContext.PVP_BATTLE].orEmpty().filter { track ->
+        val regionalPvp = tracksFor(MusicContext.PVP_BATTLE).filter { track ->
             (region == null || region in track.regions) && !isWorldTournamentRemix(track)
         }
         val genericLegendary = tracks[MusicContext.LEGENDARY_BATTLE].orEmpty().filter { track ->
@@ -333,7 +340,7 @@ object TrackRegistry {
         region: RegionOfOrigin?,
         excludeTrackId: String? = null
     ): MusicTrack? {
-        val pool = tracks[MusicContext.AMBIENCE].orEmpty()
+        val pool = tracksFor(MusicContext.AMBIENCE)
         val matchingBiomeId = BwgBiomeAliases.resolve(biomeId)
 
         fun pick(candidates: List<MusicTrack>): MusicTrack? {
@@ -702,7 +709,134 @@ object TrackRegistry {
         registerGameCornerThemes()
         registerMenuThemes()
         registerVanillaStructures()
+        registerExpandedSoundtrack()
     }
+    private fun registerExpandedSoundtrack() {
+        val plains = KANTO_PLAINS + JOHTO_PLAINS + HOENN_PLAINS + SINNOH_PLAINS
+        val forest = (KANTO_FOREST + JOHTO_FOREST + HOENN_FOREST + SINNOH_FOREST) - setOf(
+            "minecraft:swamp", "minecraft:mangrove_swamp", "terralith:orchid_swamp", "minecraft:mushroom_fields"
+        )
+        val swamp = setOf("minecraft:swamp", "minecraft:mangrove_swamp", "terralith:orchid_swamp")
+        val coast = (KANTO_COASTAL + JOHTO_COASTAL) - setOf("minecraft:snowy_beach", "minecraft:frozen_river")
+        val snow = SINNOH_SNOWY + setOf("minecraft:snowy_beach", "minecraft:frozen_river")
+        val mountain = SINNOH_MOUNTAIN + KANTO_FOOTHILLS + HOENN_MOUNTAIN
+        val cave = KANTO_CAVE + JOHTO_CAVE + SINNOH_CAVE_MINE + SINNOH_CAVE_LUSH
+        val mesa = setOf(
+            "minecraft:badlands", "minecraft:eroded_badlands", "minecraft:wooded_badlands",
+            "terralith:white_mesa", "terralith:warped_mesa", "terralith:savanna_badlands",
+            "terralith:bryce_canyon", "terralith:sandstone_valley", "terralith:snowy_badlands"
+        )
+        val volcanic = setOf(
+            "minecraft:basalt_deltas", "terralith:volcanic_crater", "terralith:caldera",
+            "terralith:volcanic_peaks", "terralith:basalt_cliffs", "terralith:yellowstone"
+        )
+
+        fun expanded(key: String, region: RegionOfOrigin? = null, biomes: Set<String> = emptySet(), loop: Boolean = true): MusicTrack =
+            MusicTrack(key.replace('.', '_'), soundEvent(key), loop = loop, biomeKeys = biomes,
+                regions = region?.let { setOf(it) }.orEmpty(), optionalAssetPath = key.replace('.', '/'))
+
+        fun ambience(key: String, region: RegionOfOrigin, biomes: Set<String>, marker: String? = null) {
+            val track = expanded(key, region, biomes, loop = false)
+            register(MusicContext.AMBIENCE, track)
+            marker?.let { registerSpecialStructure(it, track.copy(loop = true)) }
+        }
+
+        for (variant in listOf("1_1", "1_2", "2_1", "2_2")) {
+            ambience("ambience.hisui.obsidian_fieldlands_$variant", RegionOfOrigin.HISUI, plains)
+            ambience("ambience.hisui.crimson_mirelands_$variant", RegionOfOrigin.HISUI, swamp)
+            ambience("ambience.hisui.cobalt_coastlands_$variant", RegionOfOrigin.HISUI, coast)
+            ambience("ambience.hisui.alabaster_icelands_$variant", RegionOfOrigin.HISUI, snow)
+        }
+        ambience("ambience.hisui.heartwood", RegionOfOrigin.HISUI, forest, "cobbletunes:heartwood")
+        ambience("ambience.hisui.seat_of_a_noble", RegionOfOrigin.HISUI, forest, "cobbletunes:seat_of_a_noble")
+        ambience("ambience.hisui.firespit_island", RegionOfOrigin.HISUI, volcanic, "cobbletunes:firespit_island")
+        ambience("ambience.hisui.coronet_highlands", RegionOfOrigin.HISUI, mountain)
+        ambience("ambience.hisui.wayward_cave", RegionOfOrigin.HISUI, cave, "cobbletunes:wayward_cave")
+        ambience("ambience.hisui.snowpoint_temple", RegionOfOrigin.HISUI, snow, "cobbletunes:snowpoint_temple")
+        ambience("ambience.alola.vast_poni_canyon", RegionOfOrigin.ALOLA, mesa + mountain, "cobbletunes:vast_poni_canyon")
+        ambience("ambience.galar.route_6", RegionOfOrigin.GALAR, mesa)
+
+        val lumiose = expanded("ambience.kalos.lumiose_city", RegionOfOrigin.KALOS, loop = false)
+        for (category in listOf("village_plains", "bca_village_mid", "bca_village_large")) {
+            registerStructureCategoryTrack(category, lumiose)
+        }
+        registerSpecialStructure("cobbletunes:lumiose_city", lumiose.copy(loop = true))
+
+        val battleTreeBoss = expanded("battle.alola.battle_tree_boss", RegionOfOrigin.ALOLA)
+        register(MusicContext.CHAMPION_BATTLE, battleTreeBoss)
+        register(MusicContext.PVP_BATTLE, battleTreeBoss)
+        registerSpecialStructure("cobbletunes:arena_alola", battleTreeBoss)
+
+        val hallOfFameRooms = mapOf(
+            "kanto" to "epilogue_kanto",
+            "hoenn" to "room_of_glory_hoenn",
+            "sinnoh" to "entering_hall_of_fame_sinnoh"
+        )
+        val regions = listOf("kanto", "johto", "hoenn", "sinnoh", "unova")
+        val hallOfFameTracks = mutableListOf<MusicTrack>()
+        val leagueTracks = mutableListOf<MusicTrack>()
+        for (region in regions) {
+            val registration = expanded("ambience.landmark.hall_of_fame_$region")
+            val zone = "cobbletunes:hall_of_fame_$region"
+            registerSpecialStructure(zone, registration)
+            registerSpecialStructure("${zone}_registration", registration)
+            hallOfFameTracks.add(registration)
+            hallOfFameRooms[region]?.let { name ->
+                val room = expanded("ambience.landmark.$name")
+                // prefer the room cue, falling back to registration if absent
+                registerSpecialStructurePool(zone, listOf(room))
+                registerSpecialStructure("${zone}_room", room)
+                hallOfFameTracks.add(room)
+            }
+            val league = expanded("ambience.landmark.pokemon_league_$region")
+            registerSpecialStructure("cobbletunes:pokemon_league_$region", league)
+            registerSpecialStructure("cobbletunes:hall_of_fame_public_$region", league)
+            leagueTracks.add(league)
+        }
+        registerSpecialStructurePool("cobbletunes:hall_of_fame", hallOfFameTracks)
+        registerSpecialStructurePool("cobbletunes:pokemon_league", leagueTracks)
+        registerSpecialStructurePool("cobbletunes:hall_of_fame_public", leagueTracks)
+
+        // the champions wall reuses ordinary village music
+        val villageTracks = structureCategoryTracks["village_plains"].orEmpty()
+            .filter { it.optionalAssetPath == null }
+        val villageByRegion = mapOf(
+            "kanto" to "pallet_town",
+            "johto" to "cherrygrove_city",
+            "hoenn" to "littleroot_town",
+            "sinnoh" to "twinleaf_town",
+            "unova" to "nuvema_town"
+        )
+        val wallTracks = villageByRegion.mapNotNull { (region, town) ->
+            villageTracks.firstOrNull { it.id == "vanilla_village_plains_$town" }?.also {
+                registerSpecialStructure("cobbletunes:wall_of_champions_$region", it)
+            }
+        }
+        registerSpecialStructurePool("cobbletunes:wall_of_champions", wallTracks)
+
+        // arena markers reuse the battle tower soundtrack
+        val arenaTracks = mapOf(
+            "kanto" to "tower_frlg_trainer_tower",
+            "johto" to "tower_hgss_hall",
+            "hoenn" to "tower_emerald_arena",
+            "sinnoh" to "tower_platinum_hall",
+            "unova" to "tower_b2w2_pwt_arena"
+        )
+        val arenaPool = arenaTracks.mapNotNull { (region, trackId) ->
+            trackById(trackId)?.also { registerSpecialStructure("cobbletunes:arena_$region", it) }
+        }
+        registerSpecialStructurePool("cobbletunes:arena", arenaPool)
+        trackById("tower_b2w2_pwt")?.let { registerSpecialStructure("cobbletunes:arena_lobby", it) }
+        trackById("tower_b2w2_pwt_final")?.let { registerSpecialStructure("cobbletunes:arena_final", it) }
+    }
+
+    fun isExpandedMarker(zoneId: String): Boolean =
+        zoneId.startsWith("cobbletunes:hall_of_fame") || zoneId.startsWith("cobbletunes:pokemon_league") ||
+            zoneId.startsWith("cobbletunes:wall_of_champions") ||
+            zoneId in setOf("cobbletunes:arena_alola", "cobbletunes:heartwood", "cobbletunes:seat_of_a_noble",
+                "cobbletunes:firespit_island", "cobbletunes:wayward_cave", "cobbletunes:snowpoint_temple",
+                "cobbletunes:lumiose_city", "cobbletunes:vast_poni_canyon")
+
     private fun registerGameCornerThemes() {
         fun game(id: String) {
             register(
@@ -1209,8 +1343,15 @@ object TrackRegistry {
     private val structureTracks: MutableMap<String, MusicTrack> = mutableMapOf()
     private val structureTrackPools: MutableMap<String, List<MusicTrack>> = mutableMapOf()
 
+    fun visitLoopTracksFor(zoneId: String): List<MusicTrack>? = when (zoneId) {
+        "cobbletunes:hall_of_fame_public", "cobbletunes:wall_of_champions", "cobbletunes:arena" ->
+            structureTrackPools[zoneId].orEmpty().filter(::isTrackAvailable)
+        else -> null
+    }
+
     fun specialStructureTrackFor(structureId: String): MusicTrack? =
-        structureTrackPools[structureId]?.randomOrNull() ?: structureTracks[structureId]
+        structureTrackPools[structureId]?.filter(::isTrackAvailable)?.randomOrNull()
+            ?: structureTracks[structureId]?.takeIf(::isTrackAvailable)
 
     private fun registerSpecialStructure(structureId: String, track: MusicTrack) {
         structureTracks[structureId] = track
@@ -1227,10 +1368,10 @@ object TrackRegistry {
     }
 
     fun vanillaStructureTrackFor(category: String): MusicTrack? =
-        structureCategoryTracks[category]?.randomOrNull()
+        structureTracksFor(category).randomOrNull()
 
     fun structureTracksFor(category: String): List<MusicTrack> =
-        structureCategoryTracks[category].orEmpty()
+        structureCategoryTracks[category].orEmpty().filter(::isTrackAvailable)
 
     private fun registerProximityAmbience() {
         register(MusicContext.GYM_AMBIENCE, MusicTrack(
@@ -1385,7 +1526,7 @@ object TrackRegistry {
             "terralith:mantle_caves", "terralith:thermal_caves", "terralith:tuff_caves",
             "terralith:underground_jungle", "terralith:desert_caves", "terralith:glacial_chasm"
         )
-        val pool = tracks[MusicContext.AMBIENCE].orEmpty()
+        val pool = tracksFor(MusicContext.AMBIENCE)
             .filter { track -> track.biomeKeys.any { it in caveBiomes } }
         val alternatives = excludeTrackId
             ?.let { excluded -> pool.filter { it.id != excluded } }

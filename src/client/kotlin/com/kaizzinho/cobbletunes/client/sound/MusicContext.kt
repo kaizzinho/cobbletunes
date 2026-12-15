@@ -2,6 +2,7 @@ package com.kaizzinho.cobbletunes.client.sound
 
 enum class MusicContext {
     AMBIENCE,
+    SILENT_BATTLE,
     WILD_BATTLE,
     TRAINER_BATTLE,
     GYM_LEADER_BATTLE,
@@ -22,4 +23,8 @@ enum class MusicContext {
     MENU,
     VANILLA_STRUCTURE,
     VILLAGE_STRUCTURE
+}
+
+enum class BattleMusicGroup {
+    STANDARD, RCT, PVP
 }

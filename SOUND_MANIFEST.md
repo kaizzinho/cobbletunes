@@ -2,19 +2,19 @@
 
 This manifest matches the current final source and `sounds.json`. Every entry below is registered by `TrackRegistry`, the client evolution watcher, or the low-HP effect path. The former Galar Battle Tower battle key is retained for resource-pack compatibility and manual `/playsound` testing, but Battle Tower floor zones no longer select it automatically.
 
-- **Total sound events:** 441
-- **Battle:** 117
+- **Total sound events:** 480
+- **Battle:** 118
 - **Victory:** 31
 - **Battle Tower:** 25
 - **Game Corner:** 15
 - **Evolution:** 22
-- **Ambience and structures:** 227
+- **Ambience and structures:** 265
 - **Menu:** 3
 - **Effects:** 1
 - **Base folder:** `assets/cobbletunes/sounds/`
 - **Music files:** streamed through `sounds.json`
 
-The current source audit resolves all 441 `sounds.json` keys from code. A resource pack still needs to provide the matching `.ogg` files.
+The current source audit resolves all 480 `sounds.json` keys from code. A resource pack still needs to provide the matching `.ogg` files.
 
 Compatibility baseline: **Minecraft 1.21.1 + Cobblemon 1.8.4**. The 1.8.4 update retains the existing CobbleTunes routing implementation; build and runtime verification are still required. Alpha-specific battle routing and the complete registered Cobblemon 1.8 worldgen structure set remain supported without adding new sound events.
 
@@ -50,9 +50,24 @@ Compatibility baseline: **Minecraft 1.21.1 + Cobblemon 1.8.4**. The 1.8.4 update
 
 Manual server zones use vanilla `minecraft:marker` entities instead of a custom CobbleTunes block. This keeps the server bridge optional for clients because CobbleTunes no longer registers gameplay content that a joining client must know about.
 
-The server checks nearby marker entities every 10 ticks. A marker is a CobbleTunes zone anchor when one of its scoreboard tags starts with `cobbletunes_zone:`. Everything after that prefix is the normal CobbleTunes zone ID. Manual marker zones have priority over automatic worldgen structure detection, and when more than one eligible marker is in range the nearest one wins.
+The server checks nearby marker entities every 10 ticks. A marker is a CobbleTunes zone anchor when one of its scoreboard tags starts with `cobbletunes_zone:`. Everything after that prefix is the normal CobbleTunes zone ID. Manual marker zones have priority over automatic worldgen structure detection. Among eligible markers the highest numeric priority wins, then the nearest anchor; an exact distance tie uses the zone ID in lexical order.
 
-Each marker uses a **12-block default radius**. Add `cobbletunes_range:<blocks>` to override the radius for that marker only. Supported explicit values are **1–32**; a missing, malformed, zero/negative, or out-of-range value falls back to 12. CobbleTunes keeps the entity scan bounded to the 32-block maximum, then checks the real radius of every candidate marker before it can win. Multiple markers that resolve to the same zone ID are one logical zone, so moving from one anchor to another does not restart or reshuffle the music. For a large building, place more than one marker with the same zone tag so the whole interior stays covered. Markers are invisible and server-side, so they do not need a CobbleTunes block model or client registry entry.
+Each marker uses a **12-block default radius**. Add `cobbletunes_range:<blocks>` to override the radius for that marker only. Supported explicit values are **1–32**; a missing, malformed, zero/negative, or out-of-range value falls back to 12. CobbleTunes checks the actual radius of each spherical marker. Rectangular markers are also supported (see below). Multiple markers that resolve to the same zone ID are one logical zone, so moving from one anchor to another does not restart or reshuffle the music. For a large building, place more than one marker with the same zone tag so the whole interior stays covered. Markers are invisible and server-side, so they do not need a CobbleTunes block model or client registry entry.
+
+### Rectangular zones and priorities
+
+Use `cobbletunes_box:minX,minY,minZ,maxX,maxY,maxZ` for an axis-aligned box instead of a sphere. The six values are inclusive integer block offsets from the marker's own block position, evaluated against the player's feet block. Minimum coordinates must be no greater than maximum coordinates on each axis. Each offset must be in **-64..64** (up to 129 blocks per axis including both ends). A valid box overrides `cobbletunes_range`; malformed, out-of-range, reversed or duplicate box tags disable that marker rather than falling back to a leaking sphere. A box is world-axis-aligned: rotate its offsets and recalculate the bounds when rotating a schematic.
+
+Add `cobbletunes_priority:<integer>` to either shape. Valid priorities are -1000..1000, default 0. Invalid priority tags are ignored; multiple valid priority tags use the smallest value. Highest priority wins among eligible manual markers, then nearest anchor, then lexical zone ID. Automatic structures remain below manual markers, and battle/Victory overrides remain above all manual zones.
+
+Example only (not production schematic coordinates):
+
+```mcfunction
+/summon minecraft:marker ~ ~ ~ {Tags:["cobbletunes_zone:cobbletunes:hall_of_fame_public_kanto","cobbletunes_box:-30,0,-20,30,8,20","cobbletunes_priority:10"]}
+/summon minecraft:marker ~ ~ ~ {Tags:["cobbletunes_zone:cobbletunes:hall_of_fame_kanto","cobbletunes_box:-10,0,-5,10,6,5","cobbletunes_priority:100"]}
+```
+
+The second example prefers Epilogue, with the registration theme as fallback. Use `_room` for the exact Epilogue track or `_registration` for the exact registration theme. Place the markers at the respective room anchors, not both at the same position. Use the same exact zone ID for every public-area box to avoid restarts when crossing between anchors. Tile large/nonrectangular interiors with several boxes; keep anchors in loaded entity chunks near players. The detector searches nearby loaded entities (65-block expansion to accommodate fractional positions); it does not force-load chunks or maintain a global zone index. Large boxes should be checked under the server's real view/simulation distances. Detection runs every 10 ticks, and configured crossfades still apply. Box zones control selection, not physical sound occlusion.
 
 ### Basic placement
 
@@ -145,7 +160,7 @@ Example for floor 4:
 /summon minecraft:marker 200 90 200 {Tags:["cobbletunes_zone:cobbletunes:battle_tower_floor_4"]}
 ```
 
-The nearest marker wins, which is important for vertically stacked floors. Put each marker near the center of its floor and avoid placing different floor markers at nearly the same vertical position.
+With equal priorities the nearest eligible marker wins. Rectangular zones can separate vertically stacked floors without overlapping spheres. Put each marker near the center of its floor and avoid placing different floor markers at nearly the same vertical position.
 
 The grouped IDs below are also valid when a build does not need numbered floors:
 
@@ -182,10 +197,10 @@ Leaving the Game Corner clears the current shuffle queue. Re-entering starts a f
 - markers are invisible and do not need to be hidden inside a block
 - keep players within the configured radius of at least one marker; untagged markers default to 12 blocks
 - use several markers with the same zone tag for large rooms or long hallways
-- if different manual zones overlap the nearest marker wins
+- if different manual zones overlap the highest priority wins, then nearest marker
 - manual markers override nearby automatic structure music while they are in range
 - leaving every manual marker lets the current automatic structure or biome ambience take over again
-- use floor-specific Battle Tower IDs for stacked floors; they use the same 12-block default radius as other manual zones, with nearest-marker resolution when ranges overlap
+- use floor-specific Battle Tower IDs for stacked floors; they use the same 12-block default radius as other manual zones, with priority followed by nearest-marker resolution when ranges overlap
 
 ### Migration from older CobbleTunes builds
 
@@ -882,3 +897,119 @@ Alolan, Galarian, Hisuian, and Paldean forms override the base National Dex regi
 - Missing files stay silent instead of crashing CobbleTunes.
 - `/playsound cobbletunes:<key> music @s` can be used to test normal music keys directly.
 - `/playsound cobbletunes:evolution.fr.evo record @s` can be used to test an evolution key through the Records/Jukebox category.
+
+## CobbleTunes 1.3 — new optional sound events
+
+All paths below are relative to `assets/cobbletunes/sounds/`. New biome and battle tracks are selected only when their OGG exists. Add the files to the resource pack and enable it. A pack that supplies its own `sounds.json` can merge the new definitions from the mod source.
+
+| Track | Game | Key | OGG path | Routing |
+|---|---|---|---|---|
+| Obsidian Fieldlands 1-1 | Legends: Arceus | `ambience.hisui.obsidian_fieldlands_1_1` | `ambience/hisui/obsidian_fieldlands_1_1.ogg` | Plains and meadows |
+| Obsidian Fieldlands 1-2 | Legends: Arceus | `ambience.hisui.obsidian_fieldlands_1_2` | `ambience/hisui/obsidian_fieldlands_1_2.ogg` | Plains and meadows |
+| Obsidian Fieldlands 2-1 | Legends: Arceus | `ambience.hisui.obsidian_fieldlands_2_1` | `ambience/hisui/obsidian_fieldlands_2_1.ogg` | Plains and meadows |
+| Obsidian Fieldlands 2-2 | Legends: Arceus | `ambience.hisui.obsidian_fieldlands_2_2` | `ambience/hisui/obsidian_fieldlands_2_2.ogg` | Plains and meadows |
+| Crimson Mirelands 1-1 | Legends: Arceus | `ambience.hisui.crimson_mirelands_1_1` | `ambience/hisui/crimson_mirelands_1_1.ogg` | Swamps and marshes |
+| Crimson Mirelands 1-2 | Legends: Arceus | `ambience.hisui.crimson_mirelands_1_2` | `ambience/hisui/crimson_mirelands_1_2.ogg` | Swamps and marshes |
+| Crimson Mirelands 2-1 | Legends: Arceus | `ambience.hisui.crimson_mirelands_2_1` | `ambience/hisui/crimson_mirelands_2_1.ogg` | Swamps and marshes |
+| Crimson Mirelands 2-2 | Legends: Arceus | `ambience.hisui.crimson_mirelands_2_2` | `ambience/hisui/crimson_mirelands_2_2.ogg` | Swamps and marshes |
+| Cobalt Coastlands 1-1 | Legends: Arceus | `ambience.hisui.cobalt_coastlands_1_1` | `ambience/hisui/cobalt_coastlands_1_1.ogg` | Beaches and coasts |
+| Cobalt Coastlands 1-2 | Legends: Arceus | `ambience.hisui.cobalt_coastlands_1_2` | `ambience/hisui/cobalt_coastlands_1_2.ogg` | Beaches and coasts |
+| Cobalt Coastlands 2-1 | Legends: Arceus | `ambience.hisui.cobalt_coastlands_2_1` | `ambience/hisui/cobalt_coastlands_2_1.ogg` | Beaches and coasts |
+| Cobalt Coastlands 2-2 | Legends: Arceus | `ambience.hisui.cobalt_coastlands_2_2` | `ambience/hisui/cobalt_coastlands_2_2.ogg` | Beaches and coasts |
+| Alabaster Icelands 1-1 | Legends: Arceus | `ambience.hisui.alabaster_icelands_1_1` | `ambience/hisui/alabaster_icelands_1_1.ogg` | Snowy and icy biomes |
+| Alabaster Icelands 1-2 | Legends: Arceus | `ambience.hisui.alabaster_icelands_1_2` | `ambience/hisui/alabaster_icelands_1_2.ogg` | Snowy and icy biomes |
+| Alabaster Icelands 2-1 | Legends: Arceus | `ambience.hisui.alabaster_icelands_2_1` | `ambience/hisui/alabaster_icelands_2_1.ogg` | Snowy and icy biomes |
+| Alabaster Icelands 2-2 | Legends: Arceus | `ambience.hisui.alabaster_icelands_2_2` | `ambience/hisui/alabaster_icelands_2_2.ogg` | Snowy and icy biomes |
+| Heartwood | Legends: Arceus | `ambience.hisui.heartwood` | `ambience/hisui/heartwood.ogg` | Forests |
+| The Seat of a Noble | Legends: Arceus | `ambience.hisui.seat_of_a_noble` | `ambience/hisui/seat_of_a_noble.ogg` | Forests / noble shrine |
+| Firespit Island | Legends: Arceus | `ambience.hisui.firespit_island` | `ambience/hisui/firespit_island.ogg` | Volcanic biomes |
+| Coronet Highlands | Legends: Arceus | `ambience.hisui.coronet_highlands` | `ambience/hisui/coronet_highlands.ogg` | Mountains and highlands |
+| Wayward Cave | Legends: Arceus | `ambience.hisui.wayward_cave` | `ambience/hisui/wayward_cave.ogg` | Caves |
+| Snowpoint Temple | Legends: Arceus | `ambience.hisui.snowpoint_temple` | `ambience/hisui/snowpoint_temple.ogg` | Snow and ice / temple |
+| Lumiose City | X / Y | `ambience.kalos.lumiose_city` | `ambience/kalos/lumiose_city.ogg` | Plains villages and BCA mid/large villages |
+| Vast Poni Canyon | Sun / Moon | `ambience.alola.vast_poni_canyon` | `ambience/alola/vast_poni_canyon.ogg` | Badlands, canyons and mountains |
+| Battle! (Battle Tree Boss) | Sun / Moon | `battle.alola.battle_tree_boss` | `battle/alola/battle_tree_boss.ogg` | Alola champion, PvP and regional boss pool |
+| Route 6 | Sword / Shield | `ambience.galar.route_6` | `ambience/galar/route_6.ogg` | Badlands and mesas |
+| Hall of Fame | FireRed / LeafGreen | `ambience.landmark.hall_of_fame_kanto` | `ambience/landmark/hall_of_fame_kanto.ogg` | Hall of Fame marker |
+| Epilogue | FireRed / LeafGreen | `ambience.landmark.epilogue_kanto` | `ambience/landmark/epilogue_kanto.ogg` | Hall of Fame marker |
+| The Hall of Fame | HeartGold / SoulSilver | `ambience.landmark.hall_of_fame_johto` | `ambience/landmark/hall_of_fame_johto.ogg` | Hall of Fame marker |
+| The Hall of Fame | Ruby / Sapphire / Emerald | `ambience.landmark.hall_of_fame_hoenn` | `ambience/landmark/hall_of_fame_hoenn.ogg` | Hall of Fame marker |
+| Room of Glory | Ruby / Sapphire / Emerald | `ambience.landmark.room_of_glory_hoenn` | `ambience/landmark/room_of_glory_hoenn.ogg` | Hall of Fame marker |
+| Hall of Fame | Diamond / Pearl / Platinum | `ambience.landmark.hall_of_fame_sinnoh` | `ambience/landmark/hall_of_fame_sinnoh.ogg` | Hall of Fame marker |
+| Entering the Hall of Fame | Diamond / Pearl / Platinum | `ambience.landmark.entering_hall_of_fame_sinnoh` | `ambience/landmark/entering_hall_of_fame_sinnoh.ogg` | Hall of Fame marker |
+| Congratulations on Entering the Hall of Fame! | Black / White (shared with Black 2 / White 2) | `ambience.landmark.hall_of_fame_unova` | `ambience/landmark/hall_of_fame_unova.ogg` | Hall of Fame marker |
+| The Final Road | FireRed / LeafGreen | `ambience.landmark.pokemon_league_kanto` | `ambience/landmark/pokemon_league_kanto.ogg` | Pokémon League marker |
+| The Pokémon League | HeartGold / SoulSilver | `ambience.landmark.pokemon_league_johto` | `ambience/landmark/pokemon_league_johto.ogg` | Pokémon League marker |
+| Ever Grande City | Ruby / Sapphire / Emerald | `ambience.landmark.pokemon_league_hoenn` | `ambience/landmark/pokemon_league_hoenn.ogg` | Pokémon League marker |
+| Pokémon League (Day) | Diamond / Pearl / Platinum | `ambience.landmark.pokemon_league_sinnoh` | `ambience/landmark/pokemon_league_sinnoh.ogg` | Pokémon League marker |
+| The Pokémon League | Black / White (shared with Black 2 / White 2) | `ambience.landmark.pokemon_league_unova` | `ambience/landmark/pokemon_league_unova.ogg` | Pokémon League marker |
+
+### New manual markers
+
+All use the optional server-side marker detector, with sphere or box shapes. Example:
+
+```mcfunction
+/summon minecraft:marker ~ ~ ~ {Tags:["cobbletunes_zone:cobbletunes:hall_of_fame_kanto","cobbletunes_range:20"]}
+```
+
+| Zone | Track |
+|---|---|
+| `cobbletunes:heartwood` | `ambience.hisui.heartwood` |
+| `cobbletunes:seat_of_a_noble` | `ambience.hisui.seat_of_a_noble` |
+| `cobbletunes:firespit_island` | `ambience.hisui.firespit_island` |
+| `cobbletunes:wayward_cave` | `ambience.hisui.wayward_cave` |
+| `cobbletunes:snowpoint_temple` | `ambience.hisui.snowpoint_temple` |
+| `cobbletunes:lumiose_city` | `ambience.kalos.lumiose_city` |
+| `cobbletunes:vast_poni_canyon` | `ambience.alola.vast_poni_canyon` |
+| `cobbletunes:arena_alola` | `battle.alola.battle_tree_boss` |
+| `cobbletunes:hall_of_fame_kanto` | `ambience.landmark.epilogue_kanto`; fallback `ambience.landmark.hall_of_fame_kanto` |
+| `cobbletunes:hall_of_fame_kanto_registration` | `ambience.landmark.hall_of_fame_kanto` |
+| `cobbletunes:hall_of_fame_kanto_room` | `ambience.landmark.epilogue_kanto` |
+| `cobbletunes:pokemon_league_kanto` | `ambience.landmark.pokemon_league_kanto` |
+| `cobbletunes:hall_of_fame_public_kanto` | `ambience.landmark.pokemon_league_kanto` (cosmetic gallery alias) |
+| `cobbletunes:wall_of_champions_kanto` | `ambience.vanilla.village_plains.pallet_town` (existing) |
+| `cobbletunes:hall_of_fame_johto` | `ambience.landmark.hall_of_fame_johto` |
+| `cobbletunes:hall_of_fame_johto_registration` | `ambience.landmark.hall_of_fame_johto` |
+| `cobbletunes:pokemon_league_johto` | `ambience.landmark.pokemon_league_johto` |
+| `cobbletunes:hall_of_fame_public_johto` | `ambience.landmark.pokemon_league_johto` (cosmetic gallery alias) |
+| `cobbletunes:wall_of_champions_johto` | `ambience.vanilla.village_plains.cherrygrove_city` (existing) |
+| `cobbletunes:hall_of_fame_hoenn` | `ambience.landmark.room_of_glory_hoenn`; fallback `ambience.landmark.hall_of_fame_hoenn` |
+| `cobbletunes:hall_of_fame_hoenn_registration` | `ambience.landmark.hall_of_fame_hoenn` |
+| `cobbletunes:hall_of_fame_hoenn_room` | `ambience.landmark.room_of_glory_hoenn` |
+| `cobbletunes:pokemon_league_hoenn` | `ambience.landmark.pokemon_league_hoenn` |
+| `cobbletunes:hall_of_fame_public_hoenn` | `ambience.landmark.pokemon_league_hoenn` (cosmetic gallery alias) |
+| `cobbletunes:wall_of_champions_hoenn` | `ambience.vanilla.village_plains.littleroot_town` (existing) |
+| `cobbletunes:hall_of_fame_sinnoh` | `ambience.landmark.entering_hall_of_fame_sinnoh`; fallback `ambience.landmark.hall_of_fame_sinnoh` |
+| `cobbletunes:hall_of_fame_sinnoh_registration` | `ambience.landmark.hall_of_fame_sinnoh` |
+| `cobbletunes:hall_of_fame_sinnoh_room` | `ambience.landmark.entering_hall_of_fame_sinnoh` |
+| `cobbletunes:pokemon_league_sinnoh` | `ambience.landmark.pokemon_league_sinnoh` |
+| `cobbletunes:hall_of_fame_public_sinnoh` | `ambience.landmark.pokemon_league_sinnoh` (cosmetic gallery alias) |
+| `cobbletunes:wall_of_champions_sinnoh` | `ambience.vanilla.village_plains.twinleaf_town` (existing) |
+| `cobbletunes:hall_of_fame_unova` | `ambience.landmark.hall_of_fame_unova` |
+| `cobbletunes:hall_of_fame_unova_registration` | `ambience.landmark.hall_of_fame_unova` |
+| `cobbletunes:pokemon_league_unova` | `ambience.landmark.pokemon_league_unova` |
+| `cobbletunes:hall_of_fame_public_unova` | `ambience.landmark.pokemon_league_unova` (cosmetic gallery alias) |
+| `cobbletunes:wall_of_champions_unova` | `ambience.vanilla.village_plains.nuvema_town` (existing) |
+| `cobbletunes:hall_of_fame` | Random available Hall of Fame room and registration tracks |
+| `cobbletunes:pokemon_league` | Random available Pokémon League tracks |
+| `cobbletunes:hall_of_fame_public` | One available regional Pokémon League approach track per visit: `ambience.landmark.pokemon_league_{kanto,johto,hoenn,sinnoh,unova}` |
+| `cobbletunes:wall_of_champions` | One track per visit: `ambience.vanilla.village_plains.{pallet_town,cherrygrove_city,littleroot_town,twinleaf_town,nuvema_town}` |
+| `cobbletunes:arena` | One track per visit: `tower.{frlg_trainer_tower,hgss_battle_hall,emerald_battle_arena,platinum_battle_hall,b2w2_pwt_arena}` |
+| `cobbletunes:arena_kanto` | `tower.frlg_trainer_tower` |
+| `cobbletunes:arena_johto` | `tower.hgss_battle_hall` |
+| `cobbletunes:arena_hoenn` | `tower.emerald_battle_arena` |
+| `cobbletunes:arena_sinnoh` | `tower.platinum_battle_hall` |
+| `cobbletunes:arena_unova` | `tower.b2w2_pwt_arena` |
+| `cobbletunes:arena_lobby` | `tower.b2w2_pwt` |
+| `cobbletunes:arena_final` | `tower.b2w2_pwt_final` |
+
+Arena markers are world ambience, not forced battle themes. The three generic markers `hall_of_fame_public`, `wall_of_champions` and `arena` each choose one track at random on entry and loop it for that visit. The same logical zone ID across adjacent markers preserves the selection. Battle/Victory and volume interruptions restore the same track from the beginning, not its old playback position. Leaving the effective zone (including switching to a higher-priority different ID) and returning selects another available track when possible. Selection history is client-local and resets at world/session changes or death. Regional markers are unchanged. Optional missing public-gallery audio is excluded; if no tracks are available, biome ambience is used. The Casino still advances through its shuffled playlist. No new files or registrations are required; the total remains 480 sound events.
+
+
+### Landmark resource-pack migration
+
+The five former `wall_of_champions_*.ogg` paths from the 1.3 preview are no longer registered. Move the Kanto, Johto, Sinnoh and Unova files to `pokemon_league_<region>.ogg`; move the Hoenn Room of Glory file to `room_of_glory_hoenn.ogg`. If you previously put Epilogue in `hall_of_fame_kanto.ogg`, move it to `epilogue_kanto.ogg` and use the actual Hall of Fame recording for `hall_of_fame_kanto.ogg`. The Sinnoh restored soundtrack labels its room cue Entering the Hall of Fame (disc 2 track 69) and registration cue Hall of Fame (disc 2 track 70). Older 1.2 packs still work because the 39 new events are optional. Wall of Champions needs no new audio.
+
+### Cobbleverse battle leagues remain separate
+
+The automatic `cobbleverse:kanto_league`, `cobbleverse:johto_league`, `cobbleverse:hoenn_league` and `cobbleverse:sinnoh_league` structure routes still select their regional gym ambience. CobbleTunes does not insert marker entities into these structures. For floor-specific routing, schematic authors may manually add `cobbletunes:gym_kanto`, `cobbletunes:gym_johto`, `cobbletunes:gym_hoenn`, `cobbletunes:gym_sinnoh` or `cobbletunes:gym_unova` as the zone ID. For cosmetic HoF public galleries use the distinct `cobbletunes:hall_of_fame_public_<region>` IDs. Existing `cobbletunes:pokemon_league_<region>` IDs remain independent manual approach-music routes. No extra sounds are required by the public aliases.

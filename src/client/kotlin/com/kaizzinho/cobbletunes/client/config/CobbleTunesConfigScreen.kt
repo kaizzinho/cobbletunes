@@ -5,6 +5,7 @@ import net.minecraft.client.gui.DrawContext
 import net.minecraft.client.gui.screen.Screen
 import net.minecraft.client.gui.widget.ButtonWidget
 import net.minecraft.client.gui.widget.CyclingButtonWidget
+import net.minecraft.client.gui.widget.SliderWidget
 import net.minecraft.text.Text
 import java.util.Locale
 import kotlin.math.abs
@@ -16,6 +17,7 @@ class CobbleTunesConfigScreen(
 
     private enum class Page(val translationKey: String) {
         GENERAL("cobbletunes.config.tab.general"),
+        MIXER("cobbletunes.config.tab.mixer"),
         AMBIENCE("cobbletunes.config.tab.ambience"),
         TRANSITIONS("cobbletunes.config.tab.transitions"),
         ADVANCED("cobbletunes.config.tab.advanced")
@@ -51,6 +53,7 @@ class CobbleTunesConfigScreen(
 
         when (page) {
             Page.GENERAL -> addGeneralPage()
+            Page.MIXER -> addMixerPage()
             Page.AMBIENCE -> addAmbiencePage()
             Page.TRANSITIONS -> addTransitionsPage()
             Page.ADVANCED -> addAdvancedPage()
@@ -113,15 +116,38 @@ class CobbleTunesConfigScreen(
             working.replaceMenuMusic
         ) { working.replaceMenuMusic = it }
 
-        val volumes = (0..200 step 25).map { it / 100f }
-
-        addEnumOption(
+        addBooleanOption(
             row,
-            "cobbletunes.config.music_volume",
-            volumes,
-            closestFloat(working.musicVolume, volumes, 1.0f),
-            { value -> Text.literal("${(value * 100f).toInt()}%") }
-        ) { working.musicVolume = it }
+            "cobbletunes.config.replace_rct",
+            working.replaceRctTrainerMusic
+        ) { working.replaceRctTrainerMusic = it }
+    }
+
+    private fun addMixerPage() {
+        addVolumeSlider(0, "cobbletunes.config.music_volume", working.musicVolume, 2f) { working.musicVolume = it }
+        addVolumeSlider(1, "cobbletunes.config.ambience_volume", working.ambienceVolume, 1f) { working.ambienceVolume = it }
+        addVolumeSlider(2, "cobbletunes.config.battle_volume", working.battleVolume, 1f) { working.battleVolume = it }
+        addVolumeSlider(3, "cobbletunes.config.rct_volume", working.rctBattleVolume, 1f) { working.rctBattleVolume = it }
+        addVolumeSlider(4, "cobbletunes.config.pvp_volume", working.pvpBattleVolume, 1f) { working.pvpBattleVolume = it }
+    }
+
+    private fun addVolumeSlider(row: Int, key: String, initial: Float, maximum: Float, setter: (Float) -> Unit) {
+        val slider = object : SliderWidget(
+            optionX(), rowY(row), optionWidth(), 20, Text.empty(),
+            (initial / maximum).coerceIn(0f, 1f).toDouble()
+        ) {
+            fun refreshMessage() = updateMessage()
+
+            override fun updateMessage() {
+                message = Text.translatable(key).append(": ${kotlin.math.round(value * maximum * 100).toInt()}%")
+            }
+
+            override fun applyValue() {
+                setter(kotlin.math.round(value * maximum * 100).toFloat() / 100f)
+            }
+        }
+        slider.refreshMessage()
+        addDrawableChild(slider)
     }
 
     private fun addAmbiencePage() {

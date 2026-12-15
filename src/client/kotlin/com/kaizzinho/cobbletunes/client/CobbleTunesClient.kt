@@ -7,6 +7,7 @@ import com.kaizzinho.cobbletunes.client.compat.fancymenu.FancyMenuMusicSuppresso
 import com.kaizzinho.cobbletunes.client.compat.lootmenu.LootMenuVictoryBridge
 import com.kaizzinho.cobbletunes.client.compat.standalone.ClientStandaloneBridge
 import com.kaizzinho.cobbletunes.client.evolution.ClientEvolutionWatcher
+import com.kaizzinho.cobbletunes.client.sound.BattleMusicGroup
 import com.kaizzinho.cobbletunes.client.sound.ClientMusicPlayer
 import com.kaizzinho.cobbletunes.client.sound.MusicContext
 import com.kaizzinho.cobbletunes.client.sound.RegionOfOrigin
@@ -111,11 +112,13 @@ class CobbleTunesClient : ClientModInitializer {
 
     private var ambienceCheckCounter = 0
     private var lastWorld: net.minecraft.client.world.ClientWorld? = null
+    private var pendingServerZone: Pair<net.minecraft.client.world.ClientWorld, String>? = null
     private var pendingMenuTrack: com.kaizzinho.cobbletunes.client.sound.MusicTrack? = null
     private var menuReadyTicks = 0
 
     private var lastBattleVictoryRequest: VictoryRequest? = null
     private var lastBattleWasRaid = false
+    private var deferredSilentVictoryEnd = false
     private var battleVictoryTriggered = false
     private var battleVictoryActive = false
     private var battleVictoryEndsAtMillis: Long? = null
@@ -147,7 +150,7 @@ class CobbleTunesClient : ClientModInitializer {
         registerNetworkReceivers()
         standaloneBridge = ClientStandaloneBridge(
             debugLog = ::debugLog,
-            onBattleStart = { handleBattleStart(it, "client") },
+            onBattleStart = { payload, isRct -> handleBattleStart(payload, "client", isRct) },
             onBattleEnd = { handleBattleEnd("client") },
             onBattleVictory = { handleBattleVictory("client") },
             shouldUseEarlyFaintVictory = { !lastBattleWasRaid },
@@ -196,11 +199,16 @@ class CobbleTunesClient : ClientModInitializer {
             }
         }
         ClientPlayNetworking.registerGlobalReceiver(StructureZonePayload.ID) { payload, context ->
-            context.client().execute { handleStructureZone(payload.zoneId, "server") }
+            context.client().execute {
+                val world = context.client().world ?: return@execute
+                // wait until the world transition has reset music state
+                if (world !== lastWorld) pendingServerZone = world to payload.zoneId
+                else handleStructureZone(payload.zoneId, "server")
+            }
         }
     }
 
-    private fun handleBattleStart(payload: BattleMusicStartPayload, source: String) {
+    private fun handleBattleStart(payload: BattleMusicStartPayload, source: String, confirmedRct: Boolean = false) {
         // old packets still use string routes
         val routeParts = payload.trainerTier.split('|', limit = 2)
         val routeHead = routeParts.firstOrNull().orEmpty()
@@ -208,6 +216,18 @@ class CobbleTunesClient : ClientModInitializer {
 
         clearVictoryState(finishMusic = false)
         lastBattleWasRaid = routeHead == "raid"
+        val specialEncounter = routeHead in setOf("boss", "raid", "alpha")
+        val serverRct = source == "server" && payload.isTrainer && !specialEncounter && (
+            routeHead.isNotBlank() || (::standaloneBridge.isInitialized &&
+                standaloneBridge.isConfirmedRctBattle(net.minecraft.client.MinecraftClient.getInstance()))
+            )
+        val group = when {
+            specialEncounter -> BattleMusicGroup.STANDARD
+            payload.isTrainer && (confirmedRct || serverRct) -> BattleMusicGroup.RCT
+            !payload.isWild && !payload.isTrainer -> BattleMusicGroup.PVP
+            else -> BattleMusicGroup.STANDARD
+        }
+        musicPlayer.beginBattle(group)
         lastBattleVictoryRequest = buildVictoryRequest(payload, routeHead, routeValue)
 
         if (routeHead == "boss" || routeHead == "raid" || routeHead == "alpha") {
@@ -361,7 +381,7 @@ class CobbleTunesClient : ClientModInitializer {
         val request = lastBattleVictoryRequest
         lastBattleWasRaid = false
 
-        if (request != null && config.replaceBattleMusic) {
+        if (request != null && musicPlayer.isBattleReplacementEnabled()) {
             val track = TrackRegistry.victoryTrackFor(request)
             if (track != null) {
                 val now = System.currentTimeMillis()
@@ -394,18 +414,27 @@ class CobbleTunesClient : ClientModInitializer {
             }
             debugLog("[Victory] No theme for ${request.region}/${request.kind}")
             battleVictoryTriggered = true
-            musicPlayer.playAmbience()
+            finishSilentVictoryWhenBattleEnds()
             return
         }
-        if (request == null) {
-            debugLog("[Victory] source=$source arrived before a routable Victory request; waiting for fallback event")
+        if (!musicPlayer.isBattleReplacementEnabled() || request == null) {
+            finishSilentVictoryWhenBattleEnds()
+        }
+    }
+
+    private fun finishSilentVictoryWhenBattleEnds() {
+        if (com.cobblemon.mod.common.client.CobblemonClient.battle == null) {
+            handleBattleEnd("silent victory")
+        } else {
+            deferredSilentVictoryEnd = true
         }
     }
 
     private fun handlePokemonCaptured(dexNumber: Int, regionalVariant: String, source: String) {
         clearVictoryState(finishMusic = false)
+        musicPlayer.prepareCaptureMusic()
 
-        if (!config.replaceBattleMusic) {
+        if (!musicPlayer.isBattleReplacementEnabled()) {
             musicPlayer.playAmbience()
             return
         }
@@ -435,6 +464,7 @@ class CobbleTunesClient : ClientModInitializer {
     }
 
     private fun handleStructureZone(zoneId: String, source: String) {
+        musicPlayer.updateZoneVisit(zoneId)
         if (zoneId.isBlank()) {
             val mc = net.minecraft.client.MinecraftClient.getInstance()
             val pos = mc.player?.blockPos
@@ -480,10 +510,23 @@ class CobbleTunesClient : ClientModInitializer {
             return
         }
 
+        TrackRegistry.visitLoopTracksFor(zoneId)?.let { pool ->
+            if (!musicPlayer.playVisitLoopZone(zoneId, pool)) {
+                debugLog("[Zone] Optional audio unavailable for $zoneId; resuming biome music")
+                handleStructureZone("", source)
+            }
+            return
+        }
+
         // exact structures win over gym guesses
         val specialTrack = TrackRegistry.specialStructureTrackFor(zoneId)
         if (specialTrack != null) {
             musicPlayer.playZoneAmbience(MusicContext.SPECIAL_STRUCTURE, specialTrack)
+            return
+        }
+        if (TrackRegistry.isExpandedMarker(zoneId)) {
+            debugLog("[Zone] Optional audio unavailable for $zoneId; resuming biome music")
+            handleStructureZone("", source)
             return
         }
 
@@ -519,6 +562,10 @@ class CobbleTunesClient : ClientModInitializer {
 
     private fun registerVanillaMusicSuppression() {
         ClientTickEvents.END_CLIENT_TICK.register { client ->
+            if (deferredSilentVictoryEnd && com.cobblemon.mod.common.client.CobblemonClient.battle == null) {
+                deferredSilentVictoryEnd = false
+                handleBattleEnd("silent victory")
+            }
             musicPlayer.tick()
             if (config.replaceAmbience) {
                 client.musicTracker.stop()
@@ -528,7 +575,6 @@ class CobbleTunesClient : ClientModInitializer {
 
     private fun registerBiomeAmbienceWatcher() {
         ClientTickEvents.END_CLIENT_TICK.register { client ->
-            if (!config.replaceAmbience) return@register
             if (client.isPaused) return@register
 
             val world = client.world
@@ -543,17 +589,25 @@ class CobbleTunesClient : ClientModInitializer {
                     // tick order can flip
                     pendingMenuTrack = null
                     if (keepRaidVictory) {
+                        musicPlayer.resetZoneVisits()
                         debugLog("[Raid victory] Preserving 5s cue across dimension change")
                     } else {
                         musicPlayer.beginWorldJoinSilence()
                     }
+                    val pending = pendingServerZone
+                    if (pending != null && pending.first === world && (pending.second.isNotBlank() || keepRaidVictory)) {
+                        handleStructureZone(pending.second, "server")
+                    }
                 } else {
                     // menu return skips startup delay
+                    musicPlayer.stopEverything()
                     menuReadyTicks = 200
                 }
+                pendingServerZone = null
                 return@register
             }
 
+            if (!config.replaceAmbience) return@register
             ambienceCheckCounter++
             if (ambienceCheckCounter < AMBIENCE_CHECK_INTERVAL_TICKS) return@register
             ambienceCheckCounter = 0
@@ -621,7 +675,7 @@ class CobbleTunesClient : ClientModInitializer {
                     lootMenuWasOpen = true
                     val track = battleVictoryTrack
                         ?: lastBattleVictoryRequest?.let(TrackRegistry::victoryTrackFor)
-                    if (track != null && config.replaceBattleMusic) {
+                    if (track != null && musicPlayer.isBattleReplacementEnabled()) {
                         val alreadyPlaying = battleVictoryActive || lootVictoryActive
                         battleVictoryTrack = track
                         battleVictoryTriggered = true
@@ -716,7 +770,7 @@ class CobbleTunesClient : ClientModInitializer {
         lootMenuWasOpen = false
         lootVictoryFadeOutAtMillis = null
 
-        if (!config.replaceBattleMusic || request == null) {
+        if (!musicPlayer.isBattleReplacementEnabled() || request == null) {
             musicPlayer.playAmbience()
             return
         }
@@ -843,6 +897,7 @@ class CobbleTunesClient : ClientModInitializer {
         }
         lastBattleVictoryRequest = null
         lastBattleWasRaid = false
+        deferredSilentVictoryEnd = false
         battleVictoryTriggered = false
         battleVictoryActive = false
         battleVictoryEndsAtMillis = null
@@ -880,9 +935,10 @@ class CobbleTunesClient : ClientModInitializer {
 
     private fun registerLowHpWatcher() {
         ClientTickEvents.END_CLIENT_TICK.register { client ->
-            if (musicPlayer.isVolumeSuspended()) {
+            if (musicPlayer.isVolumeSuspended() || com.cobblemon.mod.common.client.CobblemonClient.battle == null) {
                 lowHpBeepsRemaining = 0
                 lowHpBeepCooldownTicks = 0
+                lastLowHpPokemonUuid = null
                 return@register
             }
 
@@ -895,7 +951,7 @@ class CobbleTunesClient : ClientModInitializer {
                         net.minecraft.client.sound.PositionedSoundInstance.master(
                             soundEvent,
                             1.0f,
-                            (config.musicVolume * LOW_HP_VOLUME_MULTIPLIER)
+                            (musicPlayer.battleMusicVolume() * LOW_HP_VOLUME_MULTIPLIER)
                         )
                     )
                     lowHpBeepsRemaining--

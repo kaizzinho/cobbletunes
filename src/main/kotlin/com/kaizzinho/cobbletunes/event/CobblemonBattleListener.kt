@@ -376,7 +376,7 @@ object CobblemonBattleListener {
                                 "region='${result.region ?: "unknown"}' source=$source route='$route'"
                         )
                     }
-                    return route
+                    return route.ifBlank { "trainer" }
                 }
 
                 if (CobbleTunesServerConfig.current.debugLogging) {

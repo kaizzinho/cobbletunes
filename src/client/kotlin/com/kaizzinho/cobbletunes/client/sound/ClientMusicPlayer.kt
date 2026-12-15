@@ -24,8 +24,12 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
     private var activeZoneContext: MusicContext? = null
     private var activeZoneTrack: MusicTrack? = null
     private var villageCooldownEndsAtMillis: Long? = null
+    private var visitZoneId: String? = null
+    private var visitZoneTrack: MusicTrack? = null
+    private val lastVisitTrackIds = mutableMapOf<String, String>()
 
     private var volumeSuspended = false
+    private var battleGroup = BattleMusicGroup.STANDARD
     private var evolutionDucking = false
 
     // keep the latest biome through battle and victory
@@ -63,6 +67,28 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
     private val BIOME_MEMORY_TRANSITION_LIMIT = 3
 
 
+    fun beginBattle(group: BattleMusicGroup) {
+        battleGroup = group
+        if (!isBattleContext(currentContext)) {
+            stopCurrent(if (battleMusicVolume() <= 0f) 0f else config.crossfadeSeconds)
+            currentContext = MusicContext.SILENT_BATTLE
+        }
+    }
+
+    fun prepareCaptureMusic() {
+        battleGroup = BattleMusicGroup.STANDARD
+    }
+
+    fun isBattleReplacementEnabled(): Boolean =
+        config.replaceBattleMusic && (battleGroup != BattleMusicGroup.RCT || config.replaceRctTrainerMusic)
+
+    fun battleMusicVolume(): Float = if (!isBattleReplacementEnabled()) 0f else
+        config.musicVolume.coerceAtLeast(0f) * config.battleVolume.coerceIn(0f, 1f) * when (battleGroup) {
+            BattleMusicGroup.RCT -> config.rctBattleVolume.coerceIn(0f, 1f)
+            BattleMusicGroup.PVP -> config.pvpBattleVolume.coerceIn(0f, 1f)
+            BattleMusicGroup.STANDARD -> 1f
+        }
+
     fun playBattleContext(
         context: MusicContext,
         dexNumber: Int? = null,
@@ -73,7 +99,6 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
         preferredRegion: RegionOfOrigin? = null,
         factionTheme: String? = null
     ) {
-        if (!config.replaceBattleMusic) return
 
         // tower zones only change ambience, not trainer routing
         val routedContext = context
@@ -130,7 +155,6 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
     }
 
     fun playExactTrainerBattle(track: MusicTrack) {
-        if (!config.replaceBattleMusic) return
         debugLog("[Special trainer] Playing exact track: ${track.id}")
         play(MusicContext.TRAINER_BATTLE, track)
     }
@@ -164,7 +188,6 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
         opposingDexNumbers: List<Int>,
         opposingRegionalVariants: List<String>
     ) {
-        if (!config.replaceBattleMusic) return
 
         val pick = TrackRegistry.bossTrackFor(
             opposingDexNumbers,
@@ -183,7 +206,7 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
     }
 
     fun playVictoryTheme(track: MusicTrack) {
-        if (!config.replaceBattleMusic) return
+        if (!isBattleReplacementEnabled()) return
         debugLog("[Victory] Playing immediately: ${track.id}")
         play(
             context = MusicContext.VICTORY,
@@ -202,6 +225,10 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
 
 
     fun playAmbience() {
+        if (isWorldOverrideContext(currentContext)) {
+            stopCurrent()
+            currentContext = MusicContext.AMBIENCE
+        }
         if (!config.replaceAmbience) {
             stopCurrent(); currentContext = MusicContext.AMBIENCE; return
         }
@@ -262,6 +289,8 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
     }
 
     fun handlePlayerDeath() {
+        resetZoneVisits()
+        battleGroup = BattleMusicGroup.STANDARD
         debugLog(
             if (isMusicMutedNow()) "[Death] Music muted so respawn silence is skipped"
             else "[Death] Stopping battle music 30s silence before biome re-detect"
@@ -295,6 +324,9 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
     }
 
     fun beginWorldJoinSilence() {
+        resetZoneVisits()
+        currentContext = MusicContext.AMBIENCE
+        battleGroup = BattleMusicGroup.STANDARD
         warnedMissingBiomes.clear()
         stopCurrent()
         ambienceSegmentStartedAtMillis = null
@@ -403,6 +435,7 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
     fun tick() {
         syncVolumeSuspension()
         if (volumeSuspended) return
+        currentSound?.setTargetVolume(volumeFor(currentContext))
 
         val client = MinecraftClient.getInstance()
         if (client.world != null && !client.isPaused) {
@@ -489,6 +522,35 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
         gameCornerQueue.clear()
     }
 
+    fun updateZoneVisit(zoneId: String) {
+        if (visitZoneId == zoneId) return
+        visitZoneId = zoneId
+        visitZoneTrack = null
+    }
+
+    fun resetZoneVisits() {
+        visitZoneId = null
+        visitZoneTrack = null
+        lastVisitTrackIds.clear()
+    }
+
+    fun playVisitLoopZone(zoneId: String, candidates: List<MusicTrack>): Boolean {
+        updateZoneVisit(zoneId)
+        val selected = visitZoneTrack ?: run {
+            val previousId = lastVisitTrackIds[zoneId]
+            val pool = candidates.filter { it.id != previousId }.ifEmpty { candidates }
+            val track = pool.randomOrNull()?.copy(loop = true) ?: return false
+            visitZoneTrack = track
+            lastVisitTrackIds[zoneId] = track.id
+            track
+        }
+        // repeated zone packets must not restart the selected loop
+        if (activeZoneContext != MusicContext.SPECIAL_STRUCTURE || activeZoneTrack?.id != selected.id) {
+            playZoneAmbience(MusicContext.SPECIAL_STRUCTURE, selected)
+        }
+        return true
+    }
+
     fun playZoneAmbience(context: MusicContext, track: MusicTrack) {
         if (!config.replaceAmbience) return
 
@@ -544,7 +606,7 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
             return
         }
 
-        if (isMusicMutedNow()) {
+        if (isMusicMutedNow(MusicContext.AMBIENCE)) {
             stopCurrent(0f)
             currentContext = MusicContext.AMBIENCE
             pendingSilenceEndsAtMillis = null
@@ -791,6 +853,7 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
     }
 
     private fun isBattleContext(context: MusicContext): Boolean = context in setOf(
+        MusicContext.SILENT_BATTLE,
         MusicContext.WILD_BATTLE,
         MusicContext.TRAINER_BATTLE,
         MusicContext.GYM_LEADER_BATTLE,
@@ -806,7 +869,7 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
     private fun isWorldOverrideContext(context: MusicContext): Boolean =
         isBattleContext(context) || context == MusicContext.VICTORY
 
-    fun isVolumeSuspended(): Boolean = isMusicMutedNow()
+    fun isVolumeSuspended(): Boolean = isMusicMutedNow(MusicContext.WILD_BATTLE)
 
     fun setEvolutionDucking(active: Boolean, transitionSeconds: Float = 0.35f) {
         if (evolutionDucking == active) return
@@ -825,13 +888,20 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
     private fun isEvolutionDuckable(context: MusicContext): Boolean =
         !isBattleContext(context) && context != MusicContext.VICTORY && context != MusicContext.MENU
 
-    private fun isMusicMutedNow(): Boolean {
+    private fun volumeFor(context: MusicContext): Float = when {
+        isWorldOverrideContext(context) -> battleMusicVolume()
+        context == MusicContext.MENU -> if (config.replaceMenuMusic) config.musicVolume.coerceAtLeast(0f) else 0f
+        config.replaceAmbience -> config.musicVolume.coerceAtLeast(0f) * config.ambienceVolume.coerceIn(0f, 1f)
+        else -> 0f
+    }
+
+    private fun isMusicMutedNow(context: MusicContext = currentContext): Boolean {
         val minecraftMusicVolume = MinecraftClient.getInstance()
             .options
             .getSoundVolumeOption(SoundCategory.MUSIC)
             .value
             .toFloat()
-        return config.musicVolume <= 0.0001f || minecraftMusicVolume <= 0.0001f
+        return volumeFor(context) <= 0.0001f || minecraftMusicVolume <= 0.0001f
     }
 
     private fun syncVolumeSuspension() {
@@ -866,11 +936,8 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
         }
 
         if (isWorldOverrideContext(currentContext)) {
-            val track = currentTrack
-            if (track != null) {
-                play(currentContext, track, force = true, fadeInSeconds = 0.15f, fadeOutSeconds = 0f)
-                return
-            }
+            currentTrack?.let { play(currentContext, it, force = true, fadeInSeconds = 0.15f, fadeOutSeconds = 0f) }
+            return
         }
 
         val zoneContext = activeZoneContext
@@ -924,9 +991,8 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
             ambienceSegmentStartedAtMillis = System.currentTimeMillis()
         }
 
-        if (isMusicMutedNow()) {
-            return
-        }
+        volumeSuspended = isMusicMutedNow(context)
+        if (volumeSuspended) return
 
         // missing ogg just stays silent
         if (mc.soundManager.getKeys().none {
@@ -938,7 +1004,7 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
 
         val instance = FadingSoundInstance(
             soundEvent = track.soundEvent,
-            targetVolume = config.musicVolume,
+            targetVolume = volumeFor(context),
             fadeInSeconds = fadeInSeconds,
             looping = track.loop
         )
@@ -963,6 +1029,8 @@ class ClientMusicPlayer(private val config: CobbleTunesClientConfig) {
     }
 
     fun stopEverything() {
+        resetZoneVisits()
+        battleGroup = BattleMusicGroup.STANDARD
         stopCurrent()
         currentContext = MusicContext.AMBIENCE
         activeZoneContext = null

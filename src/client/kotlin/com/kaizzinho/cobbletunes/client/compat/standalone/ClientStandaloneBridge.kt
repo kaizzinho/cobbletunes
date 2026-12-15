@@ -24,7 +24,7 @@ import kotlin.math.pow
 
 class ClientStandaloneBridge(
     private val debugLog: (String) -> Unit,
-    private val onBattleStart: (BattleMusicStartPayload) -> Unit,
+    private val onBattleStart: (BattleMusicStartPayload, Boolean) -> Unit,
     private val onBattleEnd: () -> Unit,
     private val onBattleVictory: () -> Unit,
     private val shouldUseEarlyFaintVictory: () -> Boolean,
@@ -230,6 +230,16 @@ class ClientStandaloneBridge(
         onBattleVictory()
     }
 
+    fun isConfirmedRctBattle(client: MinecraftClient): Boolean {
+        val battle = CobblemonClient.battle ?: return false
+        val playerUuid = client.player?.uuid ?: return false
+        val playerSide = battle.sides.firstOrNull { side ->
+            side.actors.any { it.uuid == playerUuid }
+        } ?: return false
+        val opposingSide = battle.sides.firstOrNull { it !== playerSide } ?: return false
+        return findRctTrainer(client, opposingSide.actors, exactOnly = true) != null
+    }
+
     private fun updateBattle(client: MinecraftClient) {
         val battle = CobblemonClient.battle
         if (battle == null) {
@@ -277,7 +287,7 @@ class ClientStandaloneBridge(
 
             buildBattlePayload(client, opposingSide.actors)?.let { payload ->
                 currentPayload = payload
-                onBattleStart(payload)
+                onBattleStart(payload, payload.isTrainer && findRctTrainer(client, opposingSide.actors, exactOnly = true) != null)
             }
             return
         }
@@ -296,7 +306,7 @@ class ClientStandaloneBridge(
                 )
                 currentPayload = promoted
                 debugLog("[Standalone battle] promoted route='${promoted.trainerTier}'")
-                onBattleStart(promoted)
+                onBattleStart(promoted, false)
                 return
             }
 
@@ -308,7 +318,7 @@ class ClientStandaloneBridge(
                 val promoted = currentPayload!!.copy(trainerTier = "alpha|alpha")
                 currentPayload = promoted
                 debugLog("[Standalone battle] promoted route='${promoted.trainerTier}'")
-                onBattleStart(promoted)
+                onBattleStart(promoted, false)
             }
         }
     }
@@ -524,7 +534,8 @@ class ClientStandaloneBridge(
 
     private fun findRctTrainer(
         client: MinecraftClient,
-        actors: List<ClientBattleActor>
+        actors: List<ClientBattleActor>,
+        exactOnly: Boolean = false
     ): Pair<String, String>? {
         if (!FabricLoader.getInstance().isModLoaded("rctmod")) return null
         val player = client.player ?: return null
@@ -538,7 +549,7 @@ class ClientStandaloneBridge(
             player,
             player.boundingBox.expand(64.0)
         ) { entity ->
-            invokeNoArg(entity, "getTrainerId") is String
+            (!exactOnly || entity.uuid in npcUuids) && invokeNoArg(entity, "getTrainerId") is String
         }
 
         for (entity in candidates.sortedBy {
@@ -589,7 +600,7 @@ class ClientStandaloneBridge(
         val promoted = payload.copy(trainerTier = "raid|$tier")
         currentPayload = promoted
         debugLog("[Standalone raid] promoted route='${promoted.trainerTier}'")
-        onBattleStart(promoted)
+        onBattleStart(promoted, false)
     }
 
     private fun updateCaptureState(client: MinecraftClient) {
