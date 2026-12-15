@@ -379,7 +379,7 @@ Setting either CobbleTunes `musicVolume` or Minecraft's **Music** volume slider 
 
 ### Resource pack
 
-[Click here to download the Cobbletunes resourcepack](https://mega.nz/file/zeIwST5L#_D9raffsmXnsZ1KKtpSYw0_-Nhak7XhcO89OG8Pf468)
+[Click here to download the Cobbletunes resourcepack](https://mega.nz/file/OHJ0zSqR#NIqyRiHiZ6wQFqfMhFjzQUiL0yH05dk2HZ0ydETikKA)
 
 ### Project layout
 
@@ -758,7 +758,7 @@ Definir `musicVolume` do CobbleTunes ou o controle **Música** do Minecraft em `
 
 ### Resource pack
 
-[Clique aqui para baixar o resource pack a ser usado com o Cobbletunes](https://mega.nz/file/zeIwST5L#_D9raffsmXnsZ1KKtpSYw0_-Nhak7XhcO89OG8Pf468)
+[Clique aqui para baixar o resource pack a ser usado com o Cobbletunes](https://mega.nz/file/OHJ0zSqR#NIqyRiHiZ6wQFqfMhFjzQUiL0yH05dk2HZ0ydETikKA)
 
 ### Organização do projeto
 
